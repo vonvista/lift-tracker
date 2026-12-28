@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { removeLog, updateLog, type Contents } from '../lib/data';
+import { atDay, dayKey, formatDay } from '../lib/dates';
+import { groupBy, type Row } from '../lib/stats';
+import { Field, formatNumber, Icon, useAction } from './common';
+import { toEntry, type Draft } from './entry';
+import { EntryFields } from './EntryFields';
+import { MUSCLE_CHOICES, MuscleIcon } from './MuscleIcon';
+import { Select } from './Select';
+import type { Save } from './Shell';
+
+const PAGE = 15;
+
+function Editor({ row, contents, save, onClose }: { row: Row; contents: Contents; save: Save; onClose: () => void }) {
+  const [day, setDay] = useState(row.day);
+  const [draft, setDraft] = useState<Draft>({
+    id: row.log.id,
+    exerciseId: row.log.exerciseId,
+    weight: String(row.log.weight),
+    unit: row.log.unit,
+    reps: String(row.log.reps),
+    sets: String(row.log.sets),
+  });
+  const { busy, error, submit } = useAction();
+
+  const update = async () => {
+    const entry = toEntry(draft, contents);
+    const performedAt = atDay(day, new Date(row.log.performedAt));
+    await save((c) => updateLog(c, performedAt, entry), 'Log updated');
+    onClose();
+  };
+
+  return (
+    <form onSubmit={submit(update)}>
+      <fieldset disabled={busy}>
+        <Field label="Date" type="date" required max={dayKey(new Date())} value={day} onValue={setDay} />
+        <EntryFields draft={draft} contents={contents} onChange={setDraft} />
+        {error && <p className="error">{error}</p>}
+        <div className="row">
+          <button className="primary">{busy ? 'Saving…' : 'Save changes'}</button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+export function History({ contents, rows, save }: { contents: Contents; rows: Row[]; save: Save }) {
+  const [query, setQuery] = useState('');
+  const [muscle, setMuscle] = useState('');
+  const [editing, setEditing] = useState('');
+  const [deleting, setDeleting] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const { busy, error, run } = useAction();
+
+  const needle = query.trim().toLowerCase();
+  const matching = rows.filter((r) => r.name.toLowerCase().includes(needle) && (!muscle || r.muscle === muscle));
+  const days = [...groupBy(matching, (r) => r.day)].sort(([a], [b]) => b.localeCompare(a));
+
+  const remove = (id: string) => {
+    if (deleting !== id) return setDeleting(id);
+    void run(() => save((c) => removeLog(c, id), 'Log deleted'));
+  };
+
+  return (
+    <>
+      <div className="filters">
+        <input type="search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Select label="Muscle group" hideLabel value={muscle} groups={[{ options: [{ value: '', label: 'All muscles' }, ...MUSCLE_CHOICES] }]} onChange={setMuscle} />
+      </div>
+      {error && <p className="error">{error}</p>}
+      {days.length === 0 && <p className="empty">{rows.length ? 'No matches.' : 'No workouts yet. Log your first one.'}</p>}
+
+      {days.slice(0, shown).map(([day, group]) => (
+        <section key={day} className="card">
+          <div className="row">
+            <h2>{formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h2>
+            <span className="hint">
+              {formatNumber(group.reduce((sum, r) => sum + r.volume, 0))} {contents.unit} volume
+            </span>
+          </div>
+          <ul>
+              {group.map((r) => (
+                <li key={r.log.id}>
+                  {editing === r.log.id ? (
+                    <Editor row={r} contents={contents} save={save} onClose={() => setEditing('')} />
+                  ) : (
+                    <div className="log">
+                      <MuscleIcon muscle={r.muscle} />
+                      <div>
+                        <strong>{r.name}</strong>
+                        <span className="tag">{r.muscle}</span>
+                        <div className="figures">
+                          {formatNumber(r.weight, 1)} {contents.unit} × {r.log.reps} reps × {r.log.sets} sets
+                        </div>
+                      </div>
+                      <button className="icon-button" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r.log.id)}>
+                        <Icon name="edit" />
+                      </button>
+                      <button
+                        className={deleting === r.log.id ? 'danger' : 'icon-button'}
+                        aria-label={`Delete ${r.name}`}
+                        disabled={busy}
+                        onClick={() => remove(r.log.id)}
+                        onBlur={() => setDeleting('')}
+                      >
+                        {deleting === r.log.id ? 'Delete?' : <Icon name="trash" />}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+      {days.length > shown && (
+        <button className="dashed" onClick={() => setShown(shown + PAGE)}>
+          Show older workouts
+        </button>
+      )}
+    </>
+  );
+}
