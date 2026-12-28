@@ -83,7 +83,7 @@ export function LogForm({ contents, save, onAddExercise }: { contents: Contents;
                   </button>
                 )}
               </div>
-              <EntryFields draft={draft} contents={contents} onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
+              <EntryFields draft={draft} contents={contents} autofill onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
             </motion.section>
           ))}
         </AnimatePresence>

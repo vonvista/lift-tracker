@@ -1,7 +1,7 @@
-import { MUSCLES, type Contents } from '../lib/data';
+import { latestLog, MUSCLES, type Contents } from '../lib/data';
 import { formatDay, dayKey } from '../lib/dates';
 import { Field, Segmented } from './common';
-import type { Draft } from './entry';
+import { chooseExercise, fromLog, type Draft } from './entry';
 import { MuscleIcon } from './MuscleIcon';
 import { Select } from './Select';
 
@@ -9,23 +9,24 @@ import { Select } from './Select';
 export function EntryFields({
   draft,
   contents,
+  autofill,
   onChange,
 }: {
   draft: Draft;
   contents: Contents;
+  /** Fill in the last numbers on choosing an exercise. Off when editing a saved log. */
+  autofill?: boolean;
   onChange: (draft: Draft) => void;
 }) {
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
-  const last = contents.logs
-    .filter((l) => l.exerciseId === draft.exerciseId && l.id !== draft.id)
-    .sort((a, b) => b.performedAt.localeCompare(a.performedAt))[0];
+  const last = latestLog(contents, draft.exerciseId, draft.id);
 
   return (
     <div className="entry">
       <Select
         label="Exercise"
         value={draft.exerciseId}
-        onChange={(exerciseId) => set({ exerciseId })}
+        onChange={(exerciseId) => (autofill ? onChange(chooseExercise(draft, exerciseId, contents)) : set({ exerciseId }))}
         groups={MUSCLES.map((muscle) => ({
           label: muscle,
           options: contents.exercises
@@ -59,7 +60,7 @@ export function EntryFields({
         <button
           type="button"
           className="chip"
-          onClick={() => set({ weight: String(last.weight), unit: last.unit, reps: String(last.reps), sets: String(last.sets) })}
+          onClick={() => set(fromLog(last))}
         >
           Last time ({formatDay(dayKey(new Date(last.performedAt)))}): {last.weight} {last.unit} × {last.reps} × {last.sets}. Use
         </button>

@@ -108,6 +108,13 @@ export function updateLog(contents: Contents, performedAt: string, entry: Entry)
   return { ...contents, logs: contents.logs.map((l) => (l.id === log.id ? log : l)) };
 }
 
+/** The most recent log of an exercise. Of several at the same time, the one entered last. */
+export const latestLog = (contents: Contents, exerciseId: string, exceptId?: string): Log | undefined =>
+  contents.logs
+    .filter((l) => l.exerciseId === exerciseId && l.id !== exceptId)
+    .sort((a, b) => a.performedAt.localeCompare(b.performedAt))
+    .at(-1);
+
 export const removeLog = (contents: Contents, id: string): Contents => ({
   ...contents,
   logs: contents.logs.filter((l) => l.id !== id),
