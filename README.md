@@ -39,4 +39,4 @@ password. Saving there changes your real logs.
 - Git history keeps old versions, which open with the password used at the time. After a password
   leak, replace the token too.
 - The number and timing of saves are visible in the commit history. Their contents are not.
-- The app locks after 30 minutes of inactivity. There is no password reset.
+- The app locks after 3 hours of inactivity. There is no password reset.

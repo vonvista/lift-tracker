@@ -6,4 +6,4 @@ export const REPO = {
   path: 'lifts.enc.json',
 } as const;
 
-export const IDLE_LOCK_MS = 30 * 60 * 1000;
+export const IDLE_LOCK_MS = 3 * 60 * 60 * 1000;
