@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { addLogs, type Contents } from '../lib/data';
+import { addLogs, type Profile } from '../lib/data';
 import { atDay, dayKey } from '../lib/dates';
 import { Field, Icon, useAction } from './common';
 import { newDraft, toEntry, type Draft } from './entry';
 import { EntryFields } from './EntryFields';
-import type { Save } from './Shell';
+import type { SaveProfile } from './Shell';
 
-const STORAGE_KEY = 'lift-workout';
+/** Each profile has its own unsaved workout. */
+const storageKey = (profileId: string) => `lift-workout:${profileId}`;
 
 interface Workout {
   day: string;
@@ -15,39 +16,39 @@ interface Workout {
 }
 
 /** An unsaved workout survives locking and reloading, until the tab is closed. */
-function restore(contents: Contents): Workout {
+function restore(profile: Profile): Workout {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '') as Workout;
+    const saved = JSON.parse(sessionStorage.getItem(storageKey(profile.id)) ?? '') as Workout;
     if (saved.day && saved.drafts.length) return saved;
   } catch {
     // Nothing saved.
   }
-  return { day: dayKey(new Date()), drafts: [newDraft(contents.unit)] };
+  return { day: dayKey(new Date()), drafts: [newDraft(profile.unit)] };
 }
 
-export function LogForm({ contents, save, onAddExercise }: { contents: Contents; save: Save; onAddExercise: () => void }) {
-  const [workout, setWorkout] = useState(() => restore(contents));
+export function LogForm({ profile, save, onAddExercise }: { profile: Profile; save: SaveProfile; onAddExercise: () => void }) {
+  const [workout, setWorkout] = useState(() => restore(profile));
   const { day, drafts } = workout;
   const { busy, error, submit } = useAction();
 
   useEffect(() => {
     const started = drafts.some((d) => d.exerciseId || d.weight || d.reps);
-    if (started) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(workout));
-    else sessionStorage.removeItem(STORAGE_KEY);
-  }, [workout, drafts]);
+    if (started) sessionStorage.setItem(storageKey(profile.id), JSON.stringify(workout));
+    else sessionStorage.removeItem(storageKey(profile.id));
+  }, [workout, drafts, profile.id]);
 
   const setDrafts = (next: (drafts: Draft[]) => Draft[]) => setWorkout((w) => ({ ...w, drafts: next(w.drafts) }));
 
   const saveWorkout = async () => {
-    const entries = drafts.map((d) => toEntry(d, contents));
+    const entries = drafts.map((d) => toEntry(d, profile));
     const performedAt = atDay(day, new Date());
     const count = entries.length === 1 ? '1 exercise' : `${entries.length} exercises`;
     await save((c) => addLogs(c, performedAt, entries), `Saved ${count}`);
-    sessionStorage.removeItem(STORAGE_KEY);
-    setWorkout({ day: dayKey(new Date()), drafts: [newDraft(contents.unit)] });
+    sessionStorage.removeItem(storageKey(profile.id));
+    setWorkout({ day: dayKey(new Date()), drafts: [newDraft(profile.unit)] });
   };
 
-  if (contents.exercises.length === 0) {
+  if (profile.exercises.length === 0) {
     return (
       <section className="card">
         <h2>Add an exercise first</h2>
@@ -83,12 +84,12 @@ export function LogForm({ contents, save, onAddExercise }: { contents: Contents;
                   </button>
                 )}
               </div>
-              <EntryFields draft={draft} contents={contents} autofill onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
+              <EntryFields draft={draft} profile={profile} autofill onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
             </motion.section>
           ))}
         </AnimatePresence>
 
-        <button type="button" className="dashed" onClick={() => setDrafts((all) => [...all, newDraft(contents.unit)])}>
+        <button type="button" className="dashed" onClick={() => setDrafts((all) => [...all, newDraft(profile.unit)])}>
           + Add another exercise
         </button>
         {error && <p className="error">{error}</p>}

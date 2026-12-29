@@ -1,4 +1,4 @@
-import { latestLog, MUSCLES, type Contents } from '../lib/data';
+import { latestLog, MUSCLES, type Profile } from '../lib/data';
 import { formatDay, dayKey } from '../lib/dates';
 import { Field, Segmented } from './common';
 import { chooseExercise, fromLog, type Draft } from './entry';
@@ -8,28 +8,28 @@ import { Select } from './Select';
 /** The inputs for one exercise, with a reminder of what was lifted last time. */
 export function EntryFields({
   draft,
-  contents,
+  profile,
   autofill,
   onChange,
 }: {
   draft: Draft;
-  contents: Contents;
+  profile: Profile;
   /** Fill in the last numbers on choosing an exercise. Off when editing a saved log. */
   autofill?: boolean;
   onChange: (draft: Draft) => void;
 }) {
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
-  const last = latestLog(contents, draft.exerciseId, draft.id);
+  const last = latestLog(profile, draft.exerciseId, draft.id);
 
   return (
     <div className="entry">
       <Select
         label="Exercise"
         value={draft.exerciseId}
-        onChange={(exerciseId) => (autofill ? onChange(chooseExercise(draft, exerciseId, contents)) : set({ exerciseId }))}
+        onChange={(exerciseId) => (autofill ? onChange(chooseExercise(draft, exerciseId, profile)) : set({ exerciseId }))}
         groups={MUSCLES.map((muscle) => ({
           label: muscle,
-          options: contents.exercises
+          options: profile.exercises
             .filter((e) => e.muscle === muscle)
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((e) => ({ value: e.id, label: e.name, icon: <MuscleIcon muscle={muscle} /> })),

@@ -3,7 +3,7 @@
  * derived from the password (Argon2id), and a fresh IV for every save.
  */
 import { argon2id } from 'hash-wasm';
-import type { Contents } from './data';
+import { upgrade, type Contents } from './data';
 import { fromBase64, fromUtf8, randomBytes, toBase64, utf8, type Bytes } from './encoding';
 
 export interface KdfParams {
@@ -81,7 +81,7 @@ async function open(file: DataFile, key: CryptoKey): Promise<Contents> {
     key,
     fromBase64(file.data),
   );
-  return JSON.parse(fromUtf8(await pipe(new Uint8Array(plain), new DecompressionStream('gzip')))) as Contents;
+  return upgrade(JSON.parse(fromUtf8(await pipe(new Uint8Array(plain), new DecompressionStream('gzip')))));
 }
 
 /** Decrypts with an unlocked session. Throws if the password has changed since. */

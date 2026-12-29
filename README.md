@@ -4,6 +4,12 @@ A workout log hosted on GitHub Pages from a public repository. The site is stati
 database is one encrypted file, `lifts.enc.json`, on the `data` branch. Saving commits to that branch
 only, so it does not redeploy the site or get in the way of code pushes.
 
+## Profiles
+
+One password opens every profile. Each has its own exercises, logs and unit; add, rename or delete them
+in Settings. Data saved before profiles existed appears as the first one, and is written in the new
+shape on the next save. Reload other open tabs after updating the site.
+
 ## One-time setup
 
 1. Turn on two-factor authentication for the GitHub account.

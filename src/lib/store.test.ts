@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addExercise, addLogs, type Entry } from './data';
+import { addExercise, addLogs, inProfile, type Entry } from './data';
 import { GitHubError, type Backend } from './github';
 import { save, setup, unlock } from './store';
 
@@ -30,8 +30,10 @@ describe('store', () => {
     const { session } = await setup(backend, 'pw', 'token', kdf);
     await expect(setup(backend, 'other', 'token', kdf)).rejects.toThrow('already exists');
     await save(backend, session, 'token', (c) =>
-      addLogs(addExercise(c, { id: 'squat', name: 'Squat', muscle: 'Quads' }), new Date().toISOString(), [entry]),
+      inProfile(c, 'default', (p) =>
+        addLogs(addExercise(p, { id: 'squat', name: 'Squat', muscle: 'Quads' }), new Date().toISOString(), [entry]),
+      ),
     );
-    expect((await unlock(backend, 'pw')).contents.logs).toHaveLength(1);
+    expect((await unlock(backend, 'pw')).contents.profiles[0]?.logs).toHaveLength(1);
   });
 });

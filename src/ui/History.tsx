@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { removeLog, updateLog, type Contents } from '../lib/data';
+import { removeLog, updateLog, type Profile } from '../lib/data';
 import { atDay, dayKey, formatDay } from '../lib/dates';
 import { groupBy, type Row } from '../lib/stats';
 import { Field, formatNumber, Icon, useAction } from './common';
@@ -7,11 +7,11 @@ import { toEntry, type Draft } from './entry';
 import { EntryFields } from './EntryFields';
 import { MUSCLE_CHOICES, MuscleIcon } from './MuscleIcon';
 import { Select } from './Select';
-import type { Save } from './Shell';
+import type { SaveProfile } from './Shell';
 
 const PAGE = 15;
 
-function Editor({ row, contents, save, onClose }: { row: Row; contents: Contents; save: Save; onClose: () => void }) {
+function Editor({ row, profile, save, onClose }: { row: Row; profile: Profile; save: SaveProfile; onClose: () => void }) {
   const [day, setDay] = useState(row.day);
   const [draft, setDraft] = useState<Draft>({
     id: row.log.id,
@@ -24,7 +24,7 @@ function Editor({ row, contents, save, onClose }: { row: Row; contents: Contents
   const { busy, error, submit } = useAction();
 
   const update = async () => {
-    const entry = toEntry(draft, contents);
+    const entry = toEntry(draft, profile);
     const performedAt = atDay(day, new Date(row.log.performedAt));
     await save((c) => updateLog(c, performedAt, entry), 'Log updated');
     onClose();
@@ -34,7 +34,7 @@ function Editor({ row, contents, save, onClose }: { row: Row; contents: Contents
     <form onSubmit={submit(update)}>
       <fieldset disabled={busy}>
         <Field label="Date" type="date" required max={dayKey(new Date())} value={day} onValue={setDay} />
-        <EntryFields draft={draft} contents={contents} onChange={setDraft} />
+        <EntryFields draft={draft} profile={profile} onChange={setDraft} />
         {error && <p className="error">{error}</p>}
         <div className="row">
           <button className="primary">{busy ? 'Saving…' : 'Save changes'}</button>
@@ -47,7 +47,7 @@ function Editor({ row, contents, save, onClose }: { row: Row; contents: Contents
   );
 }
 
-export function History({ contents, rows, save }: { contents: Contents; rows: Row[]; save: Save }) {
+export function History({ profile, rows, save }: { profile: Profile; rows: Row[]; save: SaveProfile }) {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('');
   const [editing, setEditing] = useState('');
@@ -78,14 +78,14 @@ export function History({ contents, rows, save }: { contents: Contents; rows: Ro
           <div className="row">
             <h2>{formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h2>
             <span className="hint">
-              {formatNumber(group.reduce((sum, r) => sum + r.volume, 0))} {contents.unit} volume
+              {formatNumber(group.reduce((sum, r) => sum + r.volume, 0))} {profile.unit} volume
             </span>
           </div>
           <ul>
               {group.map((r) => (
                 <li key={r.log.id}>
                   {editing === r.log.id ? (
-                    <Editor row={r} contents={contents} save={save} onClose={() => setEditing('')} />
+                    <Editor row={r} profile={profile} save={save} onClose={() => setEditing('')} />
                   ) : (
                     <div className="log">
                       <MuscleIcon muscle={r.muscle} />
@@ -93,7 +93,7 @@ export function History({ contents, rows, save }: { contents: Contents; rows: Ro
                         <strong>{r.name}</strong>
                         <span className="tag">{r.muscle}</span>
                         <div className="figures">
-                          {formatNumber(r.weight, 1)} {contents.unit} × {r.log.reps} reps × {r.log.sets} sets
+                          {formatNumber(r.weight, 1)} {profile.unit} × {r.log.reps} reps × {r.log.sets} sets
                         </div>
                       </div>
                       <button className="icon-button" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r.log.id)}>

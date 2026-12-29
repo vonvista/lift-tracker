@@ -1,6 +1,6 @@
 /** An in-memory stand-in for GitHub with made-up data, for development only (`?demo`). */
 import { createSession, encrypt } from './crypto';
-import { addExercise, addLogs, emptyContents, type Entry, type Muscle } from './data';
+import { addExercise, addLogs, addProfile, emptyContents, newProfile, type Entry, type Muscle } from './data';
 import { addDays } from './dates';
 import { GitHubError, type Backend } from './github';
 
@@ -26,8 +26,8 @@ const PLAN: [string, Muscle, number, number][][] = [
 
 export async function demoBackend(): Promise<Backend> {
   const today = new Date();
-  let contents = emptyContents('demo-token');
-  for (const [name, muscle] of PLAN.flat()) contents = addExercise(contents, { id: name, name, muscle });
+  let profile = newProfile('default', 'Von');
+  for (const [name, muscle] of PLAN.flat()) profile = addExercise(profile, { id: name, name, muscle });
   for (let i = 0; i < 90; i++) {
     const date = addDays(today, -210 + Math.round(i * 2.33));
     date.setHours(18, 0);
@@ -39,8 +39,11 @@ export async function demoBackend(): Promise<Backend> {
       reps: reps + (i % 4 === 0 ? 1 : 0),
       sets: j === 0 ? 4 : 3,
     }));
-    contents = addLogs(contents, date.toISOString(), entries);
+    profile = addLogs(profile, date.toISOString(), entries);
   }
+
+  // A second, empty profile to try switching with.
+  const contents = addProfile({ ...emptyContents('demo-token'), profiles: [profile] }, 'guest', 'Guest');
 
   const session = await createSession(DEMO_PASSWORD, { memoryKiB: 1024, iterations: 1, parallelism: 1 });
   let text = await encrypt(contents, session);

@@ -1,5 +1,5 @@
 import { addDays, dayKey, fromDayKey, startOfWeek } from './dates';
-import type { Contents, Log, Muscle, Unit } from './data';
+import type { Profile, Log, Muscle, Unit } from './data';
 
 const KG_PER_LB = 0.45359237;
 
@@ -22,9 +22,9 @@ export interface Row {
   e1rm: number;
 }
 
-export function toRows(contents: Contents, unit: Unit): Row[] {
-  const exercises = new Map(contents.exercises.map((e) => [e.id, e]));
-  return contents.logs
+export function toRows(profile: Profile, unit: Unit): Row[] {
+  const exercises = new Map(profile.exercises.map((e) => [e.id, e]));
+  return profile.logs
     .flatMap((log) => {
       const exercise = exercises.get(log.exerciseId);
       if (!exercise) return [];

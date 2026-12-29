@@ -1,11 +1,22 @@
 import { useState } from 'react';
 import { createSession } from '../lib/crypto';
-import type { Contents } from '../lib/data';
+import type { Contents, Profile } from '../lib/data';
 import { dayKey } from '../lib/dates';
 import { Field, useAction } from './common';
+import { Profiles } from './Profiles';
 import type { Save } from './Shell';
 
-export function Settings({ contents, save }: { contents: Contents; save: Save }) {
+export function Settings({
+  contents,
+  profile,
+  save,
+  onSelect,
+}: {
+  contents: Contents;
+  profile: Profile;
+  save: Save;
+  onSelect: (id: string) => void;
+}) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [token, setToken] = useState('');
@@ -37,6 +48,9 @@ export function Settings({ contents, save }: { contents: Contents; save: Save })
 
   return (
     <>
+      <p className="hint">Showing {profile.name}. Switch profiles at the top.</p>
+      <Profiles contents={contents} save={save} onSelect={onSelect} />
+
       <section className="card">
         <h2>Change password</h2>
         <form onSubmit={passwords.submit(changePassword)}>
@@ -63,7 +77,7 @@ export function Settings({ contents, save }: { contents: Contents; save: Save })
 
       <section className="card">
         <h2>Export</h2>
-        <p className="hint">Download your logs as unencrypted JSON. The token is left out.</p>
+        <p className="hint">Download every profile as unencrypted JSON. The token is left out.</p>
         <button onClick={download}>Download data</button>
       </section>
     </>

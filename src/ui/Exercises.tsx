@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { addExercise, removeExercise, updateExercise, type Contents, type Exercise, type Muscle } from '../lib/data';
+import { addExercise, removeExercise, updateExercise, type Profile, type Exercise, type Muscle } from '../lib/data';
 import { dayKey, formatDay } from '../lib/dates';
 import { Field, Icon, useAction } from './common';
 import { MUSCLE_CHOICES, MuscleIcon } from './MuscleIcon';
 import { Select } from './Select';
-import type { Save } from './Shell';
+import type { SaveProfile } from './Shell';
 
 /** Adds a new exercise, or edits `exercise`. */
-function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: Save; onDone?: () => void }) {
+function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: SaveProfile; onDone?: () => void }) {
   const [id, setId] = useState(() => exercise?.id ?? crypto.randomUUID());
   const [name, setName] = useState(exercise?.name ?? '');
   const [muscle, setMuscle] = useState<Muscle | ''>(exercise?.muscle ?? '');
@@ -46,12 +46,12 @@ function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: S
   );
 }
 
-export function Exercises({ contents, save }: { contents: Contents; save: Save }) {
+export function Exercises({ profile, save }: { profile: Profile; save: SaveProfile }) {
   const [editing, setEditing] = useState('');
   const [deleting, setDeleting] = useState('');
   const { busy, error, run } = useAction();
 
-  const exercises = [...contents.exercises].sort((a, b) => a.name.localeCompare(b.name));
+  const exercises = [...profile.exercises].sort((a, b) => a.name.localeCompare(b.name));
 
   const remove = (id: string) => {
     if (deleting !== id) return setDeleting(id);
@@ -59,7 +59,7 @@ export function Exercises({ contents, save }: { contents: Contents; save: Save }
   };
 
   const describe = (id: string) => {
-    const logs = contents.logs.filter((l) => l.exerciseId === id);
+    const logs = profile.logs.filter((l) => l.exerciseId === id);
     const latest = logs.map((l) => l.performedAt).sort().at(-1);
     if (!latest) return 'No logs yet';
     return `${logs.length} ${logs.length === 1 ? 'log' : 'logs'}, last on ${formatDay(dayKey(new Date(latest)))}`;

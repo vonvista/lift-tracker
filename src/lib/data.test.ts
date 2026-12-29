@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addExercise, addLogs, emptyContents, removeExercise, updateExercise, updateLog, removeLog, type Entry } from './data';
+import { addExercise, addLogs, newProfile, removeExercise, updateExercise, updateLog, removeLog, addProfile, emptyContents, inProfile, removeProfile, renameProfile, upgrade, type Entry } from './data';
 import { byMuscle, byPeriod, convert, oneRepMax, records, summarize, toRows } from './stats';
 
 const bench: Entry = { id: 'a', exerciseId: 'bench', weight: 100, unit: 'kg', reps: 5, sets: 3 };
 const at = '2026-03-04T10:00:00.000Z';
-const base = addExercise(emptyContents('t'), { id: 'bench', name: 'Bench press', muscle: 'Chest' });
+const base = addExercise(newProfile('p', 'P'), { id: 'bench', name: 'Bench press', muscle: 'Chest' });
 
 describe('exercises', () => {
   it('keeps names unique and tolerates a retried save', () => {
@@ -55,5 +55,30 @@ describe('stats', () => {
   it('includes empty weeks', () => {
     const weeks = byPeriod(rows, 'week', new Date(2026, 1, 18), new Date(2026, 2, 4));
     expect(weeks.map((w) => w.sets)).toEqual([0, 0, 4]);
+  });
+});
+
+describe('profiles', () => {
+  const two = addProfile(emptyContents('t'), 'g', 'Guest');
+
+  it('keeps each profile separate', () => {
+    const changed = inProfile(two, 'g', (p) => addExercise(p, { id: 'squat', name: 'Squat', muscle: 'Quads' }));
+    expect(changed.profiles.map((p) => p.exercises.length)).toEqual([0, 1]);
+    expect(() => inProfile(two, 'gone', (p) => p)).toThrow('deleted');
+  });
+
+  it('keeps names unique and never removes the last one', () => {
+    expect(addProfile(two, 'g', 'Guest').profiles).toHaveLength(2);
+    expect(() => addProfile(two, 'x', ' guest ')).toThrow('already');
+    expect(() => renameProfile(two, 'g', 'von')).toThrow('already');
+    expect(() => removeProfile(removeProfile(two, 'g'), 'default')).toThrow('at least one');
+  });
+
+  it('moves data saved before profiles into the first one, unchanged', () => {
+    const { exercises, logs } = addLogs(base, at, [bench]);
+    const old = { githubToken: 't', unit: 'kg', exercises, logs } as const;
+    const upgraded = upgrade({ ...old });
+    expect(upgraded).toEqual({ githubToken: 't', profiles: [{ id: 'default', name: 'Von', unit: 'kg', exercises, logs }] });
+    expect(upgrade(upgraded)).toBe(upgraded);
   });
 });
