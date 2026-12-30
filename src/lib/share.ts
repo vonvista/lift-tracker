@@ -1,4 +1,4 @@
-import type { Unit } from './data';
+import type { Muscle, Unit } from './data';
 import { findRecord } from './pr';
 import type { Row } from './stats';
 
@@ -12,6 +12,8 @@ export interface ShareLine {
 export interface Summary {
   volume: number;
   sets: number;
+  /** Every muscle group worked, in the order first trained. */
+  muscles: Muscle[];
   lines: ShareLine[];
 }
 
@@ -28,6 +30,7 @@ export function summarizeDay(rows: Row[], day: string, unit: Unit, format: (valu
   return {
     volume: today.reduce((sum, r) => sum + r.volume, 0),
     sets: today.reduce((sum, r) => sum + r.sets, 0),
+    muscles: [...new Set(today.flatMap((r) => r.muscles))],
     lines,
   };
 }

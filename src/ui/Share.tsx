@@ -1,23 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Unit } from '../lib/data';
 import { formatDay } from '../lib/dates';
+import { adjust, MAX_ZOOM, minZoom, place, START, type View } from '../lib/frame';
 import type { Summary } from '../lib/share';
 import { errorMessage, formatNumber } from './common';
 
 /** The size of an Instagram story. */
 const WIDTH = 1080;
 const HEIGHT = 1920;
+const FRAME = { width: WIDTH, height: HEIGHT };
 const EDGE = 72;
 /** Instagram covers the very top and bottom with its own buttons. */
 const BOTTOM = HEIGHT - 220;
-const LINE = 112;
-const MAX_LINES = 6;
+
+const MAX_RECORDS = 3;
 
 const FONT = "'Share Tech Mono', monospace";
 const INK = '#111115';
 const CREAM = '#f2f0e4';
-const GREIGE = '#aeada4';
-const SLATE = '#516285';
 
 interface Workout {
   day: string;
@@ -25,69 +25,75 @@ interface Workout {
   summary: Summary;
 }
 
-/** Shortens text to fit, ending in an ellipsis. */
-function fit(context: CanvasRenderingContext2D, text: string, width: number) {
-  if (context.measureText(text).width <= width) return text;
-  let cut = text;
-  while (cut && context.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
-  return `${cut}…`;
+/** Splits text on its separators into lines that fit. */
+function wrap(context: CanvasRenderingContext2D, parts: string[], width: number) {
+  const lines: string[] = [];
+  for (const part of parts) {
+    const last = lines.at(-1);
+    const joined = last ? `${last} · ${part}` : part;
+    if (last && context.measureText(joined).width <= width) lines[lines.length - 1] = joined;
+    else lines.push(part);
+  }
+  return lines;
 }
 
-function draw(context: CanvasRenderingContext2D, photo: ImageBitmap | null, { day, unit, summary }: Workout) {
+/** The photo, with the workout summed up in text written straight over it. */
+function draw(context: CanvasRenderingContext2D, photo: ImageBitmap | null, view: View, { day, unit, summary }: Workout) {
+  context.shadowColor = 'transparent';
   context.fillStyle = INK;
   context.fillRect(0, 0, WIDTH, HEIGHT);
-
-  const shown = summary.lines.slice(0, MAX_LINES);
-  const extra = summary.lines.length - shown.length;
-  const top = BOTTOM - shown.length * LINE - (extra > 0 ? 64 : 0) - 330;
-
   if (photo) {
-    // Fills the frame, cropping whichever side is too long.
-    const scale = Math.max(WIDTH / photo.width, HEIGHT / photo.height);
-    const width = photo.width * scale;
-    const height = photo.height * scale;
-    context.drawImage(photo, (WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
-    // Darkened behind the text, so that it reads over any photo.
-    const shade = context.createLinearGradient(0, top - 320, 0, HEIGHT);
-    shade.addColorStop(0, 'rgba(17, 17, 21, 0)');
-    shade.addColorStop(0.3, 'rgba(17, 17, 21, 0.82)');
-    shade.addColorStop(1, 'rgba(17, 17, 21, 0.94)');
-    context.fillStyle = shade;
-    context.fillRect(0, top - 320, WIDTH, HEIGHT - top + 320);
+    const { x, y, width, height } = place(photo, FRAME, view);
+    context.drawImage(photo, x, y, width, height);
+    // Dimmed a little, all over, so that the text stands out.
+    context.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    context.fillRect(0, 0, WIDTH, HEIGHT);
   }
 
-  const write = (text: string, x: number, y: number, size: number, colour: string, align: CanvasTextAlign = 'left') => {
+  // A soft shadow keeps the text readable over a bright photo, without covering any of it.
+  context.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  context.shadowBlur = 16;
+  context.shadowOffsetY = 2;
+  const write = (text: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left') => {
     context.font = `${size}px ${FONT}`;
-    context.fillStyle = colour;
+    context.fillStyle = CREAM;
     context.textAlign = align;
-    context.fillText(text, x, y);
+    context.fillText(text, x, y, WIDTH - EDGE * 2);
   };
 
-  context.fillStyle = SLATE;
-  context.fillRect(EDGE, top - 44, 96, 10);
-  write(formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase(), EDGE, top + 24, 40, GREIGE);
+  const records = summary.lines.filter((line) => line.record);
+  const shown = records.slice(0, MAX_RECORDS);
+  context.font = `30px ${FONT}`;
+  const muscles = wrap(context, summary.muscles.map((m) => m.toUpperCase()), WIDTH - EDGE * 2);
 
-  write(formatNumber(summary.volume), EDGE, top + 176, 150, CREAM);
-  write(`${unit.toUpperCase()} VOLUME · ${summary.sets} ${summary.sets === 1 ? 'SET' : 'SETS'}`, EDGE, top + 236, 36, GREIGE);
-
-  let y = top + 330;
-  for (const line of shown) {
-    context.fillStyle = 'rgba(242, 240, 228, 0.18)';
-    context.fillRect(EDGE, y - 4, WIDTH - EDGE * 2, 2);
-    context.font = `46px ${FONT}`;
-    const room = WIDTH - EDGE * 2 - (line.record ? 130 : 0);
-    write(fit(context, line.name.toUpperCase(), room), EDGE, y + 52, 46, CREAM);
-    write(line.figures, EDGE, y + 94, 32, GREIGE);
-    if (line.record) {
-      context.fillStyle = CREAM;
-      context.fillRect(WIDTH - EDGE - 100, y + 18, 100, 52);
-      write('PR', WIDTH - EDGE - 50, y + 57, 38, INK, 'center');
-    }
-    y += LINE;
+  // Laid out upwards from the bottom, so that it takes only the room it needs.
+  let y = BOTTOM;
+  for (const line of [...shown].reverse()) {
+    write(`PR  ${line.name.toUpperCase()} · ${line.figures}`, EDGE, y, 30);
+    y -= 42;
   }
-  if (extra > 0) write(`+ ${extra} MORE`, EDGE, y + 44, 36, GREIGE);
+  for (const line of [...muscles].reverse()) {
+    write(line, EDGE, y, 30);
+    y -= 42;
+  }
 
-  write('LIFT TRACKER', WIDTH - EDGE, BOTTOM + 90, 34, GREIGE, 'right');
+  const figures: [string, number][] = [
+    ['SETS', summary.sets],
+    ['EXERCISES', summary.lines.length],
+    [records.length === 1 ? 'PR' : 'PRS', records.length],
+  ];
+  figures.forEach(([label, value], i) => {
+    write(String(value), EDGE + i * 230, y - 34, 56);
+    write(label, EDGE + i * 230, y, 26);
+  });
+  y -= 122;
+
+  const volume = formatNumber(summary.volume);
+  write(volume, EDGE, y, 110);
+  context.font = `110px ${FONT}`;
+  write(`${unit.toUpperCase()} VOLUME`, EDGE + context.measureText(volume).width + 16, y, 30);
+  write(formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase(), EDGE, y - 112, 32);
+  write('LIFT TRACKER', WIDTH - EDGE, y - 112, 32, 'right');
 }
 
 /** Puts a day's figures over a photo, to share. The photo never leaves the device. */
@@ -98,19 +104,29 @@ export function Share({ onClose, ...workout }: Workout & { onClose: () => void }
   // Made ahead, because sharing has to start straight from the tap.
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState('');
+  const [view, setView] = useState(START);
+  const [ready, setReady] = useState(false);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
   const { day, unit, summary } = workout;
 
   useEffect(() => dialog.current?.showModal(), []);
 
+  // The canvas would otherwise draw with a stand-in font.
   useEffect(() => {
-    let stale = false;
+    void document.fonts
+      .load(`40px ${FONT}`)
+      .catch(() => [])
+      .then(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
     setImage(null);
-    const render = async () => {
-      // The canvas would otherwise draw with a stand-in font.
-      await document.fonts.load(`40px ${FONT}`).catch(() => []);
-      const context = canvas.current?.getContext('2d');
-      if (stale || !context) return;
-      draw(context, photo, { day, unit, summary });
+    const context = canvas.current?.getContext('2d');
+    if (!ready || !context) return;
+    draw(context, photo, view, { day, unit, summary });
+    let stale = false;
+    // Encoding is slow, so wait until the photo has stopped moving.
+    const timer = window.setTimeout(() => {
       canvas.current?.toBlob(
         (blob) => {
           if (!stale && blob) setImage(new File([blob], `lift-${day}.jpg`, { type: blob.type }));
@@ -118,18 +134,40 @@ export function Share({ onClose, ...workout }: Workout & { onClose: () => void }
         'image/jpeg',
         0.92,
       );
-    };
-    void render();
+    }, 250);
     return () => {
       stale = true;
+      window.clearTimeout(timer);
     };
-  }, [photo, day, unit, summary]);
+  }, [ready, photo, view, day, unit, summary]);
+
+  const move = (change: { factor?: number; dx?: number; dy?: number }) => {
+    if (photo) setView((v) => adjust(v, photo, FRAME, change));
+  };
+
+  /** One finger drags; two also zoom, by how far apart they move. */
+  const drag = (event: PointerEvent<HTMLCanvasElement>) => {
+    const from = pointers.current.get(event.pointerId);
+    if (!from) return;
+    const to = { x: event.clientX, y: event.clientY };
+    const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
+    pointers.current.set(event.pointerId, to);
+    // From pixels on screen to pixels of the image.
+    const scale = WIDTH / event.currentTarget.getBoundingClientRect().width;
+    const share = other ? 2 : 1;
+    const before = other ? Math.hypot(from.x - other.x, from.y - other.y) : 0;
+    const factor = other && before ? Math.hypot(to.x - other.x, to.y - other.y) / before : 1;
+    move({ factor, dx: ((to.x - from.x) * scale) / share, dy: ((to.y - from.y) * scale) / share });
+  };
+
+  const lift = (event: PointerEvent) => pointers.current.delete(event.pointerId);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setError('');
     try {
       setPhoto(await createImageBitmap(file));
+      setView(START);
     } catch {
       setError('That photo could not be opened. Try a JPEG or PNG.');
     }
@@ -158,7 +196,39 @@ export function Share({ onClose, ...workout }: Workout & { onClose: () => void }
 
   return (
     <dialog ref={dialog} className="share" aria-label="Share workout" onClose={onClose}>
-      <canvas ref={canvas} width={WIDTH} height={HEIGHT} />
+      <canvas
+        ref={canvas}
+        width={WIDTH}
+        height={HEIGHT}
+        className={photo ? 'movable' : undefined}
+        onPointerDown={(event) => {
+          if (!photo) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        }}
+        onPointerMove={drag}
+        onPointerUp={lift}
+        onPointerCancel={lift}
+      />
+      {photo && (
+        <>
+          <p className="hint">Drag to move. Pinch or use the slider to zoom.</p>
+          <div className="row">
+            <input
+              type="range"
+              aria-label="Zoom"
+              min={minZoom(photo, FRAME)}
+              max={MAX_ZOOM}
+              step="any"
+              value={view.zoom}
+              onChange={(e) => move({ factor: Number(e.target.value) / view.zoom })}
+            />
+            <button type="button" onClick={() => setView(START)}>
+              Reset
+            </button>
+          </div>
+        </>
+      )}
       {error && <p className="error">{error}</p>}
       <label className="file">
         {photo ? 'Change photo' : 'Add a photo'}

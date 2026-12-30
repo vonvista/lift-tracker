@@ -22,7 +22,7 @@ Reload other open tabs after updating the site.
   next time. A locked phone or a background tab may delay the sound.
 - **Records**: beating your heaviest weight or best estimated one-rep max is celebrated.
 - **Sounds** can be turned off per device in Settings.
-- **Share** (History): draws a day's figures over a photo, sized for a story. The photo stays on the device.
+- **Share** (History): writes a day's summary over a photo, sized for a story. The photo stays on the device.
 - **Supersets**: link an exercise to the one above; the rest starts after the last of them.
 - **Library**: under New exercise; choosing one fills in the form.
 

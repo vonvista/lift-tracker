@@ -15,6 +15,7 @@ describe('summarizeDay', () => {
     expect(summarizeDay(rows, rows[1]!.day, 'kg', String)).toEqual({
       volume: 550,
       sets: 1,
+      muscles: ['Chest'],
       lines: [{ name: 'Bench press', figures: '1 set · top 110 kg × 5', record: true }],
     });
     expect(summarizeDay(rows, rows[0]!.day, 'kg', String).lines[0]?.record).toBe(false);

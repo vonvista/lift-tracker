@@ -344,3 +344,6 @@ nav button[aria-current], nav button[aria-current]:hover:not(:disabled) { color:
 .file { position: relative; display: grid; place-items: center; min-height: 2.75rem; background: var(--fill); cursor: pointer; text-transform: uppercase; }
 .file > input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 2px solid var(--series); }
+.share > canvas.movable { cursor: grab; touch-action: none; }
+.share .row > input[type='range'] { flex: 1; padding: 0; background: none; accent-color: var(--series); }
+.share .row > input[type='range'] + button { flex: none; }
