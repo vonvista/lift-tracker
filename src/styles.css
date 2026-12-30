@@ -208,3 +208,4 @@ td .hint { display: block; }
 .menu button[aria-selected='true'] .spine { stroke: var(--accent); }
 
 .card > .hint[aria-live] { min-height: 2.6rem; }
+fieldset > .segmented { align-self: flex-start; }
