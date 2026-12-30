@@ -73,28 +73,8 @@ export interface Entry {
 
 export const newJournal = (): Journal => ({ unit: 'lb', exercises: [], logs: [] });
 
-/** One person's data in the old format, where a single password opened everyone's. */
-export interface LegacyProfile extends Journal {
-  id: string;
-  name: string;
-}
-
-export interface LegacyContents {
-  githubToken: string;
-  profiles: LegacyProfile[];
-}
-
-/** The id of the first journal, which becomes the superuser. */
+/** The first user's id. */
 export const FIRST_ID = 'default';
-
-/** The old format from before profiles existed. */
-type Unprofiled = { githubToken: string } & Journal;
-
-export function upgradeLegacy(stored: LegacyContents | Unprofiled): LegacyContents {
-  if ('profiles' in stored) return stored;
-  const { githubToken, ...data } = stored;
-  return { githubToken, profiles: [{ id: FIRST_ID, name: 'Von', ...data }] };
-}
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 

@@ -1,12 +1,12 @@
 /**
- * The data file is public, so everything in it but the usernames is encrypted with AES-256-GCM.
+ * The data files are public, so everything in them but the usernames is encrypted with AES-256-GCM.
  *
- * - Each user's journal is sealed with a key derived from their password (Argon2id).
+ * - Each user's own files are sealed with a key derived from their password (Argon2id).
  * - The GitHub token and user list are sealed with a new key on every save, wrapped for each
  *   user's ECDH public key, so saving never needs anyone else's password.
  */
 import { argon2id } from 'hash-wasm';
-import { findAccount, upgradeLegacy, type Contents, type Journal, type LegacyContents, type Shared } from './data';
+import { findAccount, type Journal, type Shared } from './data';
 import { fromBase64, fromUtf8, randomBytes, toBase64, utf8, type Bytes } from './encoding';
 
 export interface KdfParams {
@@ -22,7 +22,7 @@ interface Sealed {
   ct: string;
 }
 
-/** One user's part of the file. The username is readable by anyone. */
+/** One user's part of the accounts file. The username is readable by anyone. */
 export interface UserRecord {
   id: string;
   username: string;
@@ -30,30 +30,23 @@ export interface UserRecord {
   kdf: KdfParams;
   publicKey: string;
   privateKey: Sealed;
-  journal: Sealed;
+  /** Only from when one file held everything; removed once it is moved to the user's own files. */
+  journal?: Sealed;
 }
 
-interface DataFile {
-  version: 2;
+interface AccountsFile {
+  /** 2 is the same, but was the only file and held everyone's journal. */
+  version: 2 | 3;
   users: UserRecord[];
   ephemeralKey: string;
   keys: (Sealed & { userId: string })[];
   shared: Sealed;
 }
 
-/** The old format: one password for everything. Only read, to migrate it. */
-interface LegacyFile {
-  version: 1;
-  kdf: KdfParams;
-  salt: string;
-  iv: string;
-  data: string;
-}
-
 /** What is kept in memory after logging in, so the password itself is not. */
 export interface Session {
   userId: string;
-  /** Opens this user's journal. */
+  /** Opens this user's files. */
   key: CryptoKey;
   /** Opens the data every user shares. */
   privateKey: CryptoKey;
@@ -102,6 +95,7 @@ const unsealJson = async <T>(key: CryptoKey, sealed: Sealed, context: string): P
 const contexts = {
   privateKey: (id: string, publicKey: string) => `lift-key:${id}:${publicKey}`,
   journal: (id: string) => `lift-journal:${id}`,
+  file: (path: string) => `lift-file:${path}`,
   wrap: (id: string) => `lift-wrap:${id}`,
   shared: (ephemeralKey: string) => `lift-shared:2:${ephemeralKey}`,
 };
@@ -120,12 +114,11 @@ async function wrappingKey(privateKey: CryptoKey, publicKey: string, salt: strin
   );
 }
 
-/** A new login with its own keys, ready to be added to the file. */
+/** A new login with its own keys, ready to be added to the accounts file. */
 export async function createUser(
   id: string,
   username: string,
   password: string,
-  journal: Journal,
   kdf: KdfParams = DEFAULT_KDF,
 ): Promise<{ record: UserRecord; session: Session }> {
   const salt = toBase64(randomBytes(16));
@@ -140,7 +133,6 @@ export async function createUser(
     kdf,
     publicKey,
     privateKey: await seal(key, pkcs8, contexts.privateKey(id, publicKey)),
-    journal: await sealJson(key, journal, contexts.journal(id)),
   };
   const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, ECDH, false, ['deriveBits']);
   pkcs8.fill(0);
@@ -148,21 +140,17 @@ export async function createUser(
 }
 
 /**
- * Writes the file as the session's user. `records` holds everyone's current records; those with
- * no account any more are dropped. The shared key is new every time, so a removed user cannot
- * read anything saved afterwards.
+ * Writes the accounts file. `records` holds everyone's current records; those with no account
+ * any more are dropped. The shared key is new every time, so a removed user cannot read
+ * anything saved afterwards.
  */
-export async function encrypt(contents: Contents, session: Session, records: UserRecord[]): Promise<string> {
-  const { githubToken, accounts, journal } = contents;
+export async function encryptAccounts({ githubToken, accounts }: Shared, records: UserRecord[]): Promise<string> {
   // Public keys come from the encrypted list, so that editing the file cannot add a reader.
-  const users = await Promise.all(
-    accounts.map(async ({ id, publicKey }) => {
-      const record = records.find((r) => r.id === id && r.publicKey === publicKey);
-      if (!record) throw new Error('A user is missing from the data file.');
-      if (id !== session.userId) return record;
-      return { ...record, journal: await sealJson(session.key, journal, contexts.journal(id)) };
-    }),
-  );
+  const users = accounts.map(({ id, publicKey }) => {
+    const record = records.find((r) => r.id === id && r.publicKey === publicKey);
+    if (!record) throw new Error('A user is missing from the data file.');
+    return record;
+  });
 
   const ephemeral = await crypto.subtle.generateKey(ECDH, true, ['deriveBits']);
   const ephemeralKey = toBase64(await crypto.subtle.exportKey('spki', ephemeral.publicKey));
@@ -175,8 +163,19 @@ export async function encrypt(contents: Contents, session: Session, records: Use
   );
   const shared = await sealJson(await aesKey(rawKey), { githubToken, accounts } satisfies Shared, contexts.shared(ephemeralKey));
   rawKey.fill(0);
-  return JSON.stringify({ version: 2, users, ephemeralKey, keys, shared } satisfies DataFile);
+  return JSON.stringify({ version: 3, users, ephemeralKey, keys, shared } satisfies AccountsFile);
 }
+
+/** One of the user's own files. It only opens at the path it was written for. */
+export const sealFile = async (session: Session, path: string, value: unknown): Promise<string> =>
+  JSON.stringify(await sealJson(session.key, value, contexts.file(path)));
+
+export const openFile = <T>(session: Session, path: string, text: string): Promise<T> =>
+  unsealJson<T>(session.key, JSON.parse(text) as Sealed, contexts.file(path));
+
+/** The journal still held in a record from when one file held everything. */
+export const openRecordJournal = async (session: Session, record: UserRecord): Promise<Journal | undefined> =>
+  record.journal && unsealJson<Journal>(session.key, record.journal, contexts.journal(record.id));
 
 // The file is public input: refuse parameters that would freeze the browser.
 function checkKdf({ memoryKiB, iterations, parallelism }: KdfParams) {
@@ -187,19 +186,19 @@ function checkKdf({ memoryKiB, iterations, parallelism }: KdfParams) {
 
 const unrecognised = () => new Error('The data file is not in a recognised format.');
 
-export const isLegacy = (text: string): boolean => (JSON.parse(text) as { version?: number }).version === 1;
-
-function parse(text: string): DataFile {
-  const file = JSON.parse(text) as DataFile;
-  if (file.version !== 2 || !Array.isArray(file.users) || !Array.isArray(file.keys) || !file.shared) throw unrecognised();
+function parse(text: string): AccountsFile {
+  const file = JSON.parse(text) as AccountsFile;
+  if (![2, 3].includes(file.version) || !Array.isArray(file.users) || !Array.isArray(file.keys) || !file.shared) {
+    throw unrecognised();
+  }
   file.users.forEach((u) => checkKdf(u.kdf));
   return file;
 }
 
 export const readRecords = (text: string): UserRecord[] => parse(text).users;
 
-/** Decrypts with a logged-in session. Throws if the user was removed or changed their password. */
-export async function decrypt(text: string, session: Session): Promise<Contents> {
+/** The token and user list. Throws if the user was removed or changed their password. */
+export async function decryptAccounts(text: string, session: Session): Promise<Shared> {
   const file = parse(text);
   const { userId } = session;
   const record = file.users.find((u) => u.id === userId);
@@ -211,11 +210,10 @@ export async function decrypt(text: string, session: Session): Promise<Contents>
   const rawKey = await unseal(wrap, wrapped, contexts.wrap(userId));
   const shared = await unsealJson<Shared>(await aesKey(rawKey), file.shared, contexts.shared(file.ephemeralKey));
   rawKey.fill(0);
-  const journal = await unsealJson<Journal>(session.key, record.journal, contexts.journal(userId));
-  return { ...shared, journal };
+  return shared;
 }
 
-export async function unlockFile(text: string, username: string, password: string) {
+export async function unlockAccounts(text: string, username: string, password: string) {
   const record = findAccount(parse(text).users, username);
   if (!record) throw new Error(WRONG);
   const key = await passwordKey(password, record.salt, record.kdf);
@@ -228,19 +226,5 @@ export async function unlockFile(text: string, username: string, password: strin
   const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, ECDH, false, ['deriveBits']);
   pkcs8.fill(0);
   const session: Session = { userId: record.id, key, privateKey, salt: record.salt };
-  return { session, contents: await decrypt(text, session) };
-}
-
-export async function unlockLegacy(text: string, password: string): Promise<LegacyContents> {
-  const file = JSON.parse(text) as LegacyFile;
-  if (file.version !== 1 || !file.kdf || !file.salt || !file.iv || !file.data) throw unrecognised();
-  checkKdf(file.kdf);
-  const { version, kdf, salt } = file;
-  const context = JSON.stringify([version, kdf.memoryKiB, kdf.iterations, kdf.parallelism, salt]);
-  const key = await passwordKey(password, salt, kdf);
-  try {
-    return upgradeLegacy(await unsealJson(key, { iv: file.iv, ct: file.data }, context));
-  } catch {
-    throw new Error('Wrong password.');
-  }
+  return { session, record, shared: await decryptAccounts(text, session) };
 }

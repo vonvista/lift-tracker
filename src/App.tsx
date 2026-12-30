@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isLegacy } from './lib/crypto';
 import { github, type Backend } from './lib/github';
-import type { Unlocked } from './lib/store';
-import { Migrate, Setup, Unlock } from './ui/Auth';
+import { exists, type Unlocked } from './lib/store';
+import { Setup, Unlock } from './ui/Auth';
 import { errorMessage, Logo } from './ui/common';
 import { Shell } from './ui/Shell';
 
@@ -10,7 +9,6 @@ type State =
   | { screen: 'loading' }
   | { screen: 'error'; message: string }
   | { screen: 'setup' }
-  | { screen: 'migrate' }
   | { screen: 'locked'; notice?: string }
   | ({ screen: 'open' } & Unlocked);
 
@@ -34,8 +32,7 @@ export function App() {
     try {
       const chosen = await (backendPromise ??= chooseBackend());
       setBackend(chosen);
-      const stored = await chosen.read();
-      setState({ screen: !stored ? 'setup' : isLegacy(stored.text) ? 'migrate' : 'locked' });
+      setState({ screen: (await exists(chosen)) ? 'locked' : 'setup' });
     } catch (error) {
       setState({ screen: 'error', message: errorMessage(error) });
     }
@@ -67,7 +64,6 @@ export function App() {
   const openApp = (unlocked: Unlocked) => setState({ screen: 'open', ...unlocked });
 
   if (state.screen === 'setup') return <Setup backend={backend} onDone={openApp} />;
-  if (state.screen === 'migrate') return <Migrate backend={backend} onDone={openApp} />;
   if (state.screen === 'locked') return <Unlock backend={backend} notice={state.notice} onDone={openApp} />;
   return (
     <Shell

@@ -1,7 +1,7 @@
 # Lift Tracker
 
 A workout log hosted on GitHub Pages from a public repository. The site is static (Vite + React); the
-database is one encrypted file, `lifts.enc.json`, on the `data` branch. Saving commits to that branch
+database is a set of encrypted files on the `data` branch. Saving commits to that branch
 only, so it does not redeploy the site or get in the way of code pushes.
 
 ## Users
@@ -11,8 +11,16 @@ one, `von`, is the superuser: only they can add or remove users (in Settings) an
 token. There is no password reset: a user who forgets theirs has to be removed and added again,
 which deletes their logs.
 
-A file from before logins existed is converted on first opening: enter the old password, then choose a
-login for each profile. Reload other open tabs after updating the site.
+Reload other open tabs after updating the site.
+
+## Data files
+
+- `accounts.enc.json`: the GitHub token and user list. Changes only when users or passwords do.
+- `users/<id>/profile.enc.json`: a user's unit and exercises.
+- `users/<id>/<year>.enc.json`: that user's logs for one year.
+
+A save commits only the files that changed. The old single `lifts.enc.json` is converted at login; each
+user's logs move to their own files the first time that user logs in.
 
 ## One-time setup
 
@@ -41,9 +49,9 @@ yourself. Saving there changes your real logs.
 
 ## Security
 
-- The data file is public. Apart from usernames it is encrypted with AES-256-GCM, and passwords are
+- The data files are public. Apart from usernames it is encrypted with AES-256-GCM, and passwords are
   stretched with Argon2id (64 MiB, 3 passes).
-- Anyone can download the file and try to guess passwords offline. Everyone needs a long one used
+- Anyone can download the files and try to guess passwords offline. Everyone needs a long one used
   nowhere else, and should change the one they were given.
 - **Only give logins to people you trust.** Every user can read the GitHub token, and it has write
   access to the repository: they could wipe the data or change the site's code to capture passwords.

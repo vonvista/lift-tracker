@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addExercise, addLogs, newJournal, removeExercise, updateExercise, updateLog, removeLog, addAccount, removeAccount, upgradeLegacy, type Entry } from './data';
+import { addExercise, addLogs, newJournal, removeExercise, updateExercise, updateLog, removeLog, addAccount, removeAccount, type Entry } from './data';
 import { byMuscle, byPeriod, convert, oneRepMax, records, summarize, toRows } from './stats';
 
 const bench: Entry = { id: 'a', exerciseId: 'bench', weight: 100, unit: 'kg', reps: 5, sets: 3 };
@@ -72,13 +72,5 @@ describe('users', () => {
     expect(removeAccount(two, '2', '1').accounts).toHaveLength(1);
     expect(() => removeAccount(two, '1', '2')).toThrow('superuser');
     expect(() => removeAccount(two, '1', '1')).toThrow('yourself');
-  });
-
-  it('moves data saved before profiles into the first one, unchanged', () => {
-    const { exercises, logs } = addLogs(base, at, [bench]);
-    const old = { githubToken: 't', unit: 'kg', exercises, logs } as const;
-    const upgraded = upgradeLegacy({ ...old });
-    expect(upgraded).toEqual({ githubToken: 't', profiles: [{ id: 'default', name: 'Von', unit: 'kg', exercises, logs }] });
-    expect(upgradeLegacy(upgraded)).toBe(upgraded);
   });
 });

@@ -1,8 +1,11 @@
-/** An in-memory stand-in for GitHub with made-up data, for development only (`?demo`). */
-import { createUser, encrypt } from './crypto';
+/** Made-up data held in memory, for development only (`?demo`). */
+import { createUser, encryptAccounts } from './crypto';
 import { addExercise, addLogs, newJournal, type Entry, type Muscle } from './data';
 import { addDays } from './dates';
-import { GitHubError, type Backend } from './github';
+import type { Backend } from './github';
+import { memoryBackend } from './memory';
+import { ACCOUNTS } from './paths';
+import { save } from './store';
 
 export const DEMO_PASSWORD = '12345678';
 
@@ -44,21 +47,19 @@ export async function demoBackend(): Promise<Backend> {
 
   // A second, empty user to try logging in as.
   const kdf = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
-  const von = await createUser('default', 'von', DEMO_PASSWORD, journal, kdf);
-  const guest = await createUser('guest', 'guest', DEMO_PASSWORD, newJournal(), kdf);
+  const von = await createUser('default', 'von', DEMO_PASSWORD, kdf);
+  const guest = await createUser('guest', 'guest', DEMO_PASSWORD, kdf);
   const accounts = [von, guest].map(({ record: { id, username, publicKey } }) => ({ id, username, publicKey, superuser: id === 'default' }));
-  let text = await encrypt({ githubToken: 'demo-token', accounts, journal }, von.session, [von.record, guest.record]);
-  let version = 0;
+  const file = await encryptAccounts({ githubToken: 'demo-token', accounts }, [von.record, guest.record]);
+  const { backend } = memoryBackend({ [ACCOUNTS]: file });
+  await save(backend, von.session, 'demo-token', (c) => ({ ...c, journal }));
+
   return {
-    read: async () => ({ text, sha: String(version) }),
-    write: async (_token, next, sha) => {
+    ...backend,
+    // Slow enough to see the saving state.
+    commit: async (...args) => {
       await new Promise((resolve) => setTimeout(resolve, 400));
-      if (sha !== String(version)) throw new GitHubError(409, 'Conflict');
-      text = next;
-      version++;
-    },
-    create: async () => {
-      throw new GitHubError(422, 'Exists');
+      await backend.commit(...args);
     },
   };
 }
