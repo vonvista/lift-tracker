@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { addExercise, MUSCLES, musclesOf, removeExercise, updateExercise, type Journal, type Exercise, type Muscle } from '../lib/data';
 import { dayKey, formatDay } from '../lib/dates';
 import { Field, Icon, Segmented, useAction } from './common';
+import type { LibraryExercise } from '../lib/library';
 import { Library } from './Library';
 import { MUSCLE_CHOICES, MuscleIcon } from './MuscleIcon';
-import { Routines } from './Routines';
 import { Select } from './Select';
 import type { SaveJournal } from './Shell';
 
-/** Adds a new exercise, or edits `exercise`. */
-function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: SaveJournal; onDone?: () => void }) {
+/** Adds a new exercise, or edits `exercise`. A new one can start from the library, given `existing`. */
+function ExerciseForm({ exercise, existing, save, onDone }: { exercise?: Exercise; existing?: Exercise[]; save: SaveJournal; onDone?: () => void }) {
   const [id, setId] = useState(() => exercise?.id ?? crypto.randomUUID());
   const [name, setName] = useState(exercise?.name ?? '');
   const [muscle, setMuscle] = useState<Muscle | ''>(exercise?.muscle ?? '');
@@ -19,6 +19,13 @@ function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: S
 
   const others = secondary.filter((m) => m !== muscle);
   const toggle = (m: Muscle) => setSecondary((all) => (all.includes(m) ? all.filter((x) => x !== m) : [...all, m]));
+
+  const use = (from: LibraryExercise) => {
+    setName(from.name);
+    setMuscle(from.muscle);
+    setCompound(Boolean(from.secondary));
+    setSecondary(from.secondary ?? []);
+  };
 
   const store = async () => {
     if (!muscle) throw new Error('Choose a muscle group.');
@@ -38,6 +45,7 @@ function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: S
   return (
     <form onSubmit={submit(store)}>
       <fieldset disabled={busy}>
+        {existing && <Library exercises={existing} onUse={use} />}
         <Segmented
           label="Type of exercise"
           value={compound ? 'compound' : 'isolation'}
@@ -95,11 +103,9 @@ export function Exercises({ journal, save }: { journal: Journal; save: SaveJourn
 
   return (
     <>
-      <Routines journal={journal} save={save} />
-      <Library journal={journal} save={save} />
       <section className="card">
         <h2>New exercise</h2>
-        <ExerciseForm save={save} />
+        <ExerciseForm existing={journal.exercises} save={save} />
       </section>
       {error && <p className="error">{error}</p>}
       {exercises.length > 0 && (

@@ -104,6 +104,7 @@ export function CountUp({ value }: { value: number }) {
 const ICONS = {
   log: 'M12 5v14M5 12h14',
   exercises: 'M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11',
+  routines: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   history: 'M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2',
   analytics: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',

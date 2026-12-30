@@ -9,6 +9,7 @@ import { errorMessage, Icon, Logo, Segmented } from './common';
 import { Exercises } from './Exercises';
 import { History } from './History';
 import { LogForm } from './LogForm';
+import { Routines } from './Routines';
 import { useRestTimer } from './RestTimer';
 import { Settings } from './Settings';
 import { useAutoLock } from './useAutoLock';
@@ -20,6 +21,7 @@ const Analytics = lazy(() => import('./Analytics'));
 const TABS = [
   ['log', 'Log'],
   ['history', 'History'],
+  ['routines', 'Routines'],
   ['exercises', 'Exercises'],
   ['analytics', 'Analytics'],
   ['settings', 'Settings'],
@@ -123,6 +125,7 @@ export function Shell({
 
       <motion.main key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
         {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onRest={timer.start} onRecords={celebration.celebrate} onAddExercise={() => setTab('exercises')} />}
+        {tab === 'routines' && <Routines journal={journal} save={saveJournal} />}
         {tab === 'exercises' && <Exercises journal={journal} save={saveJournal} />}
         {tab === 'history' && <History journal={journal} rows={rows} save={saveJournal} />}
         {tab === 'analytics' && (

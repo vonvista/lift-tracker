@@ -195,7 +195,8 @@ li:last-child { padding-bottom: 0; }
 .figures { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.8125rem; }
 .tag { display: inline-block; margin-left: 0.375rem; padding: 0 0.5rem; border-radius: 1rem; background: var(--fill); font-size: 0.6875rem; font-weight: 550; color: var(--muted); }
 .log .tag + .tag { margin-left: 0.25rem; }
-.library { max-height: 24rem; overflow-y: auto; }
+.picker { display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 0.875rem; border-bottom: 1px solid var(--border); }
+.library { max-height: 18rem; overflow-y: auto; }
 
 /* ---------- Analytics ---------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.625rem; }
