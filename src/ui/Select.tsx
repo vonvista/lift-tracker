@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Icon } from './common';
+import { Icon, Need } from './common';
 
 export interface Group {
   label?: string;
@@ -13,6 +13,8 @@ export interface Group {
 export function Select({
   label,
   hideLabel,
+  required,
+  compact,
   value,
   groups,
   placeholder = 'Choose…',
@@ -20,6 +22,10 @@ export function Select({
 }: {
   label: string;
   hideLabel?: boolean;
+  /** Shown beside the label. Left out where there is no label to show. */
+  required?: boolean;
+  /** A small button showing only this, for tight rows. */
+  compact?: ReactNode;
   value: string;
   groups: readonly Group[];
   placeholder?: string;
@@ -90,11 +96,16 @@ export function Select({
 
   return (
     <div className="select field">
-      {!hideLabel && <span id={`${id}-label`}>{label}</span>}
+      {!hideLabel && (
+        <span id={`${id}-label`}>
+          {label}
+          <Need required={required} />
+        </span>
+      )}
       <button
         type="button"
         ref={trigger}
-        className="select-trigger"
+        className={compact === undefined ? 'select-trigger' : 'select-trigger compact'}
         popoverTarget={id}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -106,9 +117,13 @@ export function Select({
           }
         }}
       >
-        {selected?.icon}
-        <span className={selected ? undefined : 'hint'}>{selected?.label ?? placeholder}</span>
-        <Icon name="chevron" />
+        {compact ?? (
+          <>
+            {selected?.icon}
+            <span className={selected ? undefined : 'hint'}>{selected?.label ?? placeholder}</span>
+            <Icon name="chevron" />
+          </>
+        )}
       </button>
       <div
         id={id}

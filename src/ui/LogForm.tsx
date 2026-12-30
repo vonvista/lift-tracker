@@ -1,8 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { addLogs, DEFAULT_REST, type Journal, type Routine } from '../lib/data';
+import { addLogs, type Journal, type Routine } from '../lib/data';
 import { atDay, dayKey } from '../lib/dates';
-import { Field, Icon, useAction } from './common';
+import { findRecord } from '../lib/pr';
+import type { Win } from './Celebration';
+import { Field, formatNumber, Icon, useAction } from './common';
+import { sounds, unlockAudio } from './sounds';
 import { fromRoutine, newDraft, toEntry, withSupersets, type Draft } from './entry';
 import { EntryFields } from './EntryFields';
 import type { SaveJournal } from './Shell';
@@ -34,12 +37,14 @@ export function LogForm({
   journal,
   save,
   onRest,
+  onRecords,
   onAddExercise,
 }: {
   userId: string;
   journal: Journal;
   save: SaveJournal;
   onRest: (seconds: number) => void;
+  onRecords: (wins: Win[]) => void;
   onAddExercise: () => void;
 }) {
   const [replacing, setReplacing] = useState('');
@@ -55,11 +60,37 @@ export function LogForm({
 
   const setDrafts = (next: (drafts: Draft[]) => Draft[]) => setWorkout((w) => ({ ...w, drafts: next(w.drafts) }));
 
+  /**
+   * The best record among `indexes` of a draft's sets, measured against saved logs and the
+   * draft's other ticked sets.
+   */
+  const recordIn = (draft: Draft, indexes: number[]): Win | undefined => {
+    const exercise = journal.exercises.find((e) => e.id === draft.exerciseId);
+    if (!exercise) return undefined;
+    const history = journal.logs.filter((l) => l.exerciseId === exercise.id);
+    const parsed = draft.sets.map((s) => ({ weight: Number(s.weight), reps: Number(s.reps), type: s.type || undefined }));
+    const earlier = parsed.filter((_, i) => draft.sets[i]?.done && !indexes.includes(i));
+    let win: Win | undefined;
+    for (const i of indexes) {
+      const set = parsed[i];
+      if (!set || !set.weight || !set.reps) continue;
+      const kind = findRecord(history, earlier, set, draft.unit);
+      if (kind) win = { name: exercise.name, kind, figures: `${formatNumber(set.weight, 2)} ${draft.unit} × ${set.reps}` };
+      if (kind) earlier.push(set);
+    }
+    return win;
+  };
+
   const saveWorkout = async () => {
+    // Before waiting, while the tap still allows sound.
+    unlockAudio();
     const entries = withSupersets(drafts.map((d) => toEntry(d, journal)), drafts);
     const performedAt = atDay(day, new Date());
     const count = entries.length === 1 ? '1 exercise' : `${entries.length} exercises`;
+    // Ticked sets were celebrated as they were done.
+    const wins = drafts.flatMap((d) => recordIn(d, d.sets.flatMap((s, i) => (s.done ? [] : [i]))) ?? []);
     await save((c) => addLogs(c, performedAt, entries), `Saved ${count}`);
+    onRecords(wins);
     sessionStorage.removeItem(storageKey(userId));
     setWorkout({ day: dayKey(new Date()), drafts: [newDraft(journal.unit)] });
   };
@@ -72,10 +103,15 @@ export function LogForm({
   };
 
   /** In a superset, the rest comes after its last exercise. */
-  const rest = (index: number) => {
-    if (drafts[index + 1]?.linked) return;
-    const seconds = journal.exercises.find((e) => e.id === drafts[index]?.exerciseId)?.rest ?? DEFAULT_REST;
-    if (seconds) onRest(seconds);
+  const done = (index: number, setIndex: number) => {
+    const draft = drafts[index];
+    if (!draft) return;
+    unlockAudio();
+    const win = recordIn(draft, [setIndex]);
+    if (win) onRecords([win]);
+    else sounds.tick();
+    const seconds = Number(draft.rest);
+    if (seconds && !drafts[index + 1]?.linked) onRest(seconds);
   };
 
   if (journal.exercises.length === 0) {
@@ -128,10 +164,10 @@ export function LogForm({
               {i > 0 && (
                 <label className="check">
                   <input type="checkbox" checked={draft.linked} onChange={(e) => setDrafts((all) => all.map((d) => (d.id === draft.id ? { ...d, linked: e.target.checked } : d)))} />
-                  Superset with exercise {i}
+                  Superset with exercise {i} <em className="optional">Optional</em>
                 </label>
               )}
-              <EntryFields draft={draft} journal={journal} autofill onDone={() => rest(i)} onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
+              <EntryFields draft={draft} journal={journal} autofill onDone={(setIndex) => done(i, setIndex)} onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
             </motion.section>
           ))}
         </AnimatePresence>

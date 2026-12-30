@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { removeRoutine, saveRoutine, type Journal, type Routine } from '../lib/data';
 import { Field, Icon, useAction } from './common';
+import { Select } from './Select';
 import { DEFAULT_SETS } from './entry';
 import type { SaveJournal } from './Shell';
 
@@ -33,16 +34,18 @@ function RoutineForm({ routine, journal, save, onClose }: { routine?: Routine; j
     <form onSubmit={submit(store)}>
       <fieldset disabled={busy}>
         <Field label="Routine name" autoComplete="off" maxLength={40} required placeholder="Push day" value={name} onValue={setName} />
+        <span className="caption">
+          Exercises and sets <b className="required">*</b>
+        </span>
         {rows.map((row, i) => (
           <div key={row.key} className="routine-row">
-            <select aria-label={`Exercise ${i + 1}`} required value={row.exerciseId} onChange={(e) => set(row.key, { exerciseId: e.target.value })}>
-              <option value="">Choose…</option>
-              {exercises.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              hideLabel
+              label={`Exercise ${i + 1}`}
+              value={row.exerciseId}
+              groups={[{ options: exercises.map((e) => ({ value: e.id, label: e.name })) }]}
+              onChange={(exerciseId) => set(row.key, { exerciseId })}
+            />
             <input aria-label={`Sets for exercise ${i + 1}`} type="number" inputMode="numeric" min={1} max={20} required value={row.sets} onChange={(e) => set(row.key, { sets: e.target.value })} />
             <span className="hint">sets</span>
             <button type="button" className="icon-button" aria-label={`Remove exercise ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows((all) => all.filter((r) => r.key !== row.key))}>

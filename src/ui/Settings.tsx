@@ -5,6 +5,7 @@ import { newPassword } from '../lib/store';
 import { Field, useAction } from './common';
 import type { Save } from './Shell';
 import { Users } from './Users';
+import { isMuted, setMuted, sounds, unlockAudio } from './sounds';
 
 export function Settings({ contents, me, save }: { contents: Contents; me: Account; save: Save }) {
   const [password, setPassword] = useState('');
@@ -12,6 +13,15 @@ export function Settings({ contents, me, save }: { contents: Contents; me: Accou
   const [token, setToken] = useState('');
   const passwords = useAction();
   const tokens = useAction();
+  const [sound, setSound] = useState(() => !isMuted());
+
+  const toggleSound = (on: boolean) => {
+    setMuted(!on);
+    setSound(on);
+    if (!on) return;
+    unlockAudio();
+    sounds.restOver();
+  };
 
   const changePassword = async () => {
     if (password !== confirm) throw new Error('The passwords do not match.');
@@ -39,6 +49,14 @@ export function Settings({ contents, me, save }: { contents: Contents; me: Accou
   return (
     <>
       {me.superuser && <Users contents={contents} me={me} save={save} />}
+
+      <section className="card">
+        <h2>Sounds</h2>
+        <label className="check">
+          <input type="checkbox" checked={sound} onChange={(e) => toggleSound(e.target.checked)} />
+          Rest timer and record sounds on this device
+        </label>
+      </section>
 
       <section className="card">
         <h2>Change password</h2>

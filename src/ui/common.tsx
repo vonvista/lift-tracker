@@ -32,6 +32,16 @@ export function useAction() {
   return { busy, error, run, submit };
 }
 
+/** Says beside a label whether the field has to be filled in. */
+export const Need = ({ required }: { required?: boolean }) =>
+  required ? (
+    <b className="required" title="Required" aria-hidden="true">
+      *
+    </b>
+  ) : (
+    <em className="optional">Optional</em>
+  );
+
 export function Field({
   label,
   onValue,
@@ -39,7 +49,10 @@ export function Field({
 }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; onValue: (value: string) => void }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>
+        {label}
+        <Need required={input.required} />
+      </span>
       <input {...input} onChange={(e) => onValue(e.target.value)} />
     </label>
   );
@@ -99,6 +112,7 @@ const ICONS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   close: 'M6 6l12 12M18 6L6 18',
   chevron: 'M6 9l6 6 6-6',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4',
   logo: 'M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11',
 } as const;
 

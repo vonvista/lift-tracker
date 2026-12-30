@@ -18,8 +18,10 @@ Reload other open tabs after updating the site.
 - **Routines** (Exercises tab): saved lists of exercises, started from the Log tab with last time's numbers.
 - **Sets**: each set has its own weight and reps, an optional type (warm-up, drop, failure) and RPE.
   Warm-up sets are left out of totals and records.
-- **Rest timer**: starts when a set is ticked off. Each exercise has its own length. A locked phone or a
-  background tab may delay the sound.
+- **Rest timer**: starts when a set is ticked off. Its length is chosen on each log and remembered for
+  next time. A locked phone or a background tab may delay the sound.
+- **Records**: beating your heaviest weight or best estimated one-rep max is celebrated.
+- **Sounds** can be turned off per device in Settings.
 - **Supersets**: link an exercise to the one above; the rest starts after the last of them.
 - **Library**: common exercises to add without typing.
 

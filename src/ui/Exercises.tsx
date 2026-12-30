@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addExercise, DEFAULT_REST, MUSCLES, musclesOf, removeExercise, updateExercise, type Journal, type Exercise, type Muscle } from '../lib/data';
+import { addExercise, MUSCLES, musclesOf, removeExercise, updateExercise, type Journal, type Exercise, type Muscle } from '../lib/data';
 import { dayKey, formatDay } from '../lib/dates';
 import { Field, Icon, Segmented, useAction } from './common';
 import { Library } from './Library';
@@ -13,7 +13,6 @@ function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: S
   const [id, setId] = useState(() => exercise?.id ?? crypto.randomUUID());
   const [name, setName] = useState(exercise?.name ?? '');
   const [muscle, setMuscle] = useState<Muscle | ''>(exercise?.muscle ?? '');
-  const [rest, setRest] = useState(String(exercise?.rest ?? DEFAULT_REST));
   const [compound, setCompound] = useState(Boolean(exercise?.secondary));
   const [secondary, setSecondary] = useState<Muscle[]>(exercise?.secondary ?? []);
   const { busy, error, submit } = useAction();
@@ -24,7 +23,7 @@ function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: S
   const store = async () => {
     if (!muscle) throw new Error('Choose a muscle group.');
     if (compound && others.length === 0) throw new Error('Choose at least one other muscle group, or pick Isolation.');
-    const next = { id, name, muscle, rest: Number(rest), ...(compound && { secondary: others }) };
+    const next = { id, name, muscle, ...(compound && { secondary: others }) };
     if (exercise) await save((c) => updateExercise(c, next), 'Exercise updated');
     else {
       await save((c) => addExercise(c, next), `Added ${name.trim()}`);
@@ -47,21 +46,13 @@ function ExerciseForm({ exercise, save, onDone }: { exercise?: Exercise; save: S
         />
         <div className="pair">
           <Field label="Name" autoComplete="off" maxLength={60} required placeholder="Bench press" value={name} onValue={setName} />
-          <Select label={compound ? 'Main muscle group' : 'Muscle group'} value={muscle} groups={[{ options: MUSCLE_CHOICES }]} onChange={(m) => setMuscle(m as Muscle)} />
+          <Select required label={compound ? 'Main muscle group' : 'Muscle group'} value={muscle} groups={[{ options: MUSCLE_CHOICES }]} onChange={(m) => setMuscle(m as Muscle)} />
         </div>
-        <label className="field">
-          <span>Rest between sets</span>
-          <select value={rest} onChange={(e) => setRest(e.target.value)}>
-            {[0, 30, 60, 90, 120, 150, 180, 240, 300].map((s) => (
-              <option key={s} value={s}>
-                {s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'No timer'}
-              </option>
-            ))}
-          </select>
-        </label>
         {compound && (
           <div className="chips" role="group" aria-label="Other muscle groups">
-            <span className="hint">Also works</span>
+            <span className="hint">
+              Also works <b className="required">*</b> pick at least one
+            </span>
             {MUSCLES.filter((m) => m !== muscle).map((m) => (
               <button type="button" key={m} className="chip" aria-pressed={secondary.includes(m)} onClick={() => toggle(m)}>
                 {m}

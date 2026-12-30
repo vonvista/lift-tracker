@@ -1,4 +1,4 @@
-import { latestLog, type Entry, type Journal, type Log, type Routine, type SetType, type Unit, type WorkSet } from '../lib/data';
+import { DEFAULT_REST, latestLog, type Entry, type Journal, type Log, type Routine, type SetType, type Unit, type WorkSet } from '../lib/data';
 
 /** A form's version of a set: numbers stay as typed until saving. */
 export interface DraftSet {
@@ -17,8 +17,15 @@ export interface Draft {
   unit: Unit;
   /** Done as a superset with the draft above. */
   linked: boolean;
+  /** Seconds, as a dropdown value. */
+  rest: string;
   sets: DraftSet[];
 }
+
+export const RESTS = [0, 30, 60, 90, 120, 150, 180, 240, 300].map((s) => ({
+  value: String(s),
+  label: s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'No timer',
+}));
 
 export const DEFAULT_SETS = 3;
 
@@ -38,6 +45,7 @@ export const newDraft = (unit: Unit, sets = DEFAULT_SETS): Draft => ({
   exerciseId: '',
   unit,
   linked: false,
+  rest: String(DEFAULT_REST),
   sets: blankSets(sets),
 });
 
@@ -50,7 +58,11 @@ const toDraftSet = ({ weight, reps, type, rpe }: WorkSet): DraftSet => ({
 });
 
 /** A saved log's numbers, to repeat it. How hard it felt is left for this time. */
-export const fromLog = ({ unit, sets }: Log) => ({ unit, sets: sets.map((s) => ({ ...toDraftSet(s), rpe: '' })) });
+export const fromLog = ({ unit, sets, rest = DEFAULT_REST }: Log) => ({
+  unit,
+  rest: String(rest),
+  sets: sets.map((s) => ({ ...toDraftSet(s), rpe: '' })),
+});
 
 /** A saved log, to edit it. */
 export const editDraft = (log: Log): Draft => ({
@@ -58,6 +70,7 @@ export const editDraft = (log: Log): Draft => ({
   exerciseId: log.exerciseId,
   unit: log.unit,
   linked: false,
+  rest: String(log.rest ?? DEFAULT_REST),
   sets: log.sets.map(toDraftSet),
 });
 
@@ -121,7 +134,7 @@ export function toEntry(draft: Draft, journal: Journal): Entry {
     if (set.rpe !== '' && !(rpe >= 1 && rpe <= 10)) throw new Error(`RPE for ${at} must be from 1 to 10.`);
     return { weight, reps, ...(set.type && { type: set.type }), ...(set.rpe !== '' && { rpe }) };
   });
-  return { id: draft.id, exerciseId: exercise.id, unit: draft.unit, sets };
+  return { id: draft.id, exerciseId: exercise.id, unit: draft.unit, rest: Number(draft.rest), sets };
 }
 
 /** Entries of linked drafts get a shared superset id. */

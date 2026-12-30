@@ -28,8 +28,6 @@ export interface Exercise {
   muscle: Muscle;
   /** The other muscle groups a compound exercise works. Absent for an isolation exercise. */
   secondary?: Muscle[];
-  /** Seconds of rest after a set. Absent means `DEFAULT_REST`, 0 means no timer. */
-  rest?: number;
 }
 
 export const DEFAULT_REST = 90;
@@ -52,6 +50,8 @@ export interface Log {
   performedAt: string;
   unit: Unit;
   sets: WorkSet[];
+  /** Seconds of rest after each set. Absent means `DEFAULT_REST`, 0 means no timer. */
+  rest?: number;
   /** Shared by the logs done as one superset. */
   superset?: string;
 }
@@ -185,9 +185,9 @@ export const removeRoutine = (journal: Journal, id: string): Journal => ({
 });
 
 function toLog(journal: Journal, entry: Entry, performedAt: string): Log {
-  const { id, exerciseId, unit, sets, superset } = entry;
+  const { id, exerciseId, unit, sets, rest, superset } = entry;
   if (!journal.exercises.some((e) => e.id === exerciseId)) throw new Error('That exercise no longer exists.');
-  return { id, exerciseId, performedAt, unit, sets, ...(superset && { superset }) };
+  return { id, exerciseId, performedAt, unit, sets, ...(rest !== undefined && { rest }), ...(superset && { superset }) };
 }
 
 /** Entries already saved (same id) are skipped, so trying a save again cannot duplicate them. */

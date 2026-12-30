@@ -12,6 +12,7 @@ import { LogForm } from './LogForm';
 import { useRestTimer } from './RestTimer';
 import { Settings } from './Settings';
 import { useAutoLock } from './useAutoLock';
+import { useCelebration } from './Celebration';
 
 // Loaded on demand: the charting library is most of the download.
 const Analytics = lazy(() => import('./Analytics'));
@@ -53,6 +54,7 @@ export function Shell({
   const toastTimer = useRef(0);
   useAutoLock(onLock);
   const timer = useRestTimer();
+  const celebration = useCelebration();
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -96,7 +98,10 @@ export function Shell({
       <header>
         <Logo />
         <h1>Lift Tracker</h1>
-        <span className="username">{me.username}</span>
+        <span className="username">
+          <i aria-hidden="true">{me.username.slice(0, 1)}</i>
+          <span>{me.username}</span>
+        </span>
         <Segmented label="Display unit" value={journal.unit} options={[['lb', 'lb'], ['kg', 'kg']]} onChange={setUnit} />
         <button className="icon-button" aria-label="Log out" title="Log out" onClick={() => onLock()}>
           <Icon name="lock" />
@@ -117,7 +122,7 @@ export function Shell({
       {warning && <p className="banner">{warning}</p>}
 
       <motion.main key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-        {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onRest={timer.start} onAddExercise={() => setTab('exercises')} />}
+        {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onRest={timer.start} onRecords={celebration.celebrate} onAddExercise={() => setTab('exercises')} />}
         {tab === 'exercises' && <Exercises journal={journal} save={saveJournal} />}
         {tab === 'history' && <History journal={journal} rows={rows} save={saveJournal} />}
         {tab === 'analytics' && (
@@ -129,6 +134,7 @@ export function Shell({
       </motion.main>
 
       {timer.view}
+      {celebration.view}
 
       <AnimatePresence>
         {toast && (

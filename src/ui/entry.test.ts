@@ -15,7 +15,7 @@ const numbers = (draft: { sets: { weight: string; reps: string }[] }) => draft.s
 describe('chooseExercise', () => {
   it('fills in the latest log, and clears it again for an exercise with no history', () => {
     const bench = chooseExercise(newDraft('kg'), 'bench', journal);
-    expect(bench.unit).toBe('lb');
+    expect(bench).toMatchObject({ unit: 'lb', rest: '90' });
     expect(numbers(bench)).toEqual(Array(4).fill('135x8'));
     expect(numbers(chooseExercise(bench, 'squat', journal))).toEqual(Array(3).fill('x'));
   });
