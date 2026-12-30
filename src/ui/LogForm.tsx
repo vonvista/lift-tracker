@@ -1,14 +1,16 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { addLogs, type Journal } from '../lib/data';
+import { addLogs, DEFAULT_REST, type Journal, type Routine } from '../lib/data';
 import { atDay, dayKey } from '../lib/dates';
 import { Field, Icon, useAction } from './common';
-import { newDraft, toEntry, type Draft } from './entry';
+import { fromRoutine, newDraft, toEntry, withSupersets, type Draft } from './entry';
 import { EntryFields } from './EntryFields';
 import type { SaveJournal } from './Shell';
 
 /** Each user has their own unsaved workout. */
 const storageKey = (userId: string) => `lift-workout:${userId}`;
+
+const hasEntries = (drafts: Draft[]) => drafts.some((d) => d.exerciseId || d.sets.some((s) => s.weight || s.reps));
 
 interface Workout {
   day: string;
@@ -19,20 +21,34 @@ interface Workout {
 function restore(userId: string, journal: Journal): Workout {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? '') as Workout;
-    if (saved.day && saved.drafts.length) return saved;
+    // Ignore a workout left by an older version, which had no list of sets.
+    if (saved.day && saved.drafts.length && saved.drafts.every((d) => Array.isArray(d.sets))) return saved;
   } catch {
     // Nothing saved.
   }
   return { day: dayKey(new Date()), drafts: [newDraft(journal.unit)] };
 }
 
-export function LogForm({ userId, journal, save, onAddExercise }: { userId: string; journal: Journal; save: SaveJournal; onAddExercise: () => void }) {
+export function LogForm({
+  userId,
+  journal,
+  save,
+  onRest,
+  onAddExercise,
+}: {
+  userId: string;
+  journal: Journal;
+  save: SaveJournal;
+  onRest: (seconds: number) => void;
+  onAddExercise: () => void;
+}) {
+  const [replacing, setReplacing] = useState('');
   const [workout, setWorkout] = useState(() => restore(userId, journal));
   const { day, drafts } = workout;
   const { busy, error, submit } = useAction();
 
   useEffect(() => {
-    const started = drafts.some((d) => d.exerciseId || d.weight || d.reps);
+    const started = hasEntries(drafts);
     if (started) sessionStorage.setItem(storageKey(userId), JSON.stringify(workout));
     else sessionStorage.removeItem(storageKey(userId));
   }, [workout, drafts, userId]);
@@ -40,7 +56,7 @@ export function LogForm({ userId, journal, save, onAddExercise }: { userId: stri
   const setDrafts = (next: (drafts: Draft[]) => Draft[]) => setWorkout((w) => ({ ...w, drafts: next(w.drafts) }));
 
   const saveWorkout = async () => {
-    const entries = drafts.map((d) => toEntry(d, journal));
+    const entries = withSupersets(drafts.map((d) => toEntry(d, journal)), drafts);
     const performedAt = atDay(day, new Date());
     const count = entries.length === 1 ? '1 exercise' : `${entries.length} exercises`;
     await save((c) => addLogs(c, performedAt, entries), `Saved ${count}`);
@@ -48,11 +64,25 @@ export function LogForm({ userId, journal, save, onAddExercise }: { userId: stri
     setWorkout({ day: dayKey(new Date()), drafts: [newDraft(journal.unit)] });
   };
 
+  // Starting a routine over typed numbers takes a second tap.
+  const startRoutine = (routine: Routine) => {
+    if (hasEntries(drafts) && replacing !== routine.id) return setReplacing(routine.id);
+    setReplacing('');
+    setDrafts(() => fromRoutine(routine, journal));
+  };
+
+  /** In a superset, the rest comes after its last exercise. */
+  const rest = (index: number) => {
+    if (drafts[index + 1]?.linked) return;
+    const seconds = journal.exercises.find((e) => e.id === drafts[index]?.exerciseId)?.rest ?? DEFAULT_REST;
+    if (seconds) onRest(seconds);
+  };
+
   if (journal.exercises.length === 0) {
     return (
       <section className="card">
         <h2>Add an exercise first</h2>
-        <p className="hint">Each exercise is set up once. After that you log weights and reps against it.</p>
+        <p className="hint">Pick some from the library, or make your own. After that you log sets against them.</p>
         <button type="button" className="primary" onClick={onAddExercise}>
           Add an exercise
         </button>
@@ -66,6 +96,17 @@ export function LogForm({ userId, journal, save, onAddExercise }: { userId: stri
         <div className="card">
           <Field label="Date" type="date" required max={dayKey(new Date())} value={day} onValue={(value) => setWorkout((w) => ({ ...w, day: value }))} />
         </div>
+
+        {journal.routines.length > 0 && (
+          <div className="chips" role="group" aria-label="Start a routine">
+            <span className="hint">Start a routine</span>
+            {journal.routines.map((r) => (
+              <button type="button" key={r.id} className="chip" onClick={() => startRoutine(r)} onBlur={() => setReplacing('')}>
+                {replacing === r.id ? `Replace with ${r.name}?` : r.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         <AnimatePresence initial={false}>
           {drafts.map((draft, i) => (
@@ -84,7 +125,13 @@ export function LogForm({ userId, journal, save, onAddExercise }: { userId: stri
                   </button>
                 )}
               </div>
-              <EntryFields draft={draft} journal={journal} autofill onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
+              {i > 0 && (
+                <label className="check">
+                  <input type="checkbox" checked={draft.linked} onChange={(e) => setDrafts((all) => all.map((d) => (d.id === draft.id ? { ...d, linked: e.target.checked } : d)))} />
+                  Superset with exercise {i}
+                </label>
+              )}
+              <EntryFields draft={draft} journal={journal} autofill onDone={() => rest(i)} onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
             </motion.section>
           ))}
         </AnimatePresence>

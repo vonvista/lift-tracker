@@ -9,6 +9,7 @@ import { errorMessage, Icon, Logo, Segmented } from './common';
 import { Exercises } from './Exercises';
 import { History } from './History';
 import { LogForm } from './LogForm';
+import { useRestTimer } from './RestTimer';
 import { Settings } from './Settings';
 import { useAutoLock } from './useAutoLock';
 
@@ -51,6 +52,7 @@ export function Shell({
   const [toast, setToast] = useState('');
   const toastTimer = useRef(0);
   useAutoLock(onLock);
+  const timer = useRestTimer();
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -115,7 +117,7 @@ export function Shell({
       {warning && <p className="banner">{warning}</p>}
 
       <motion.main key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-        {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onAddExercise={() => setTab('exercises')} />}
+        {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onRest={timer.start} onAddExercise={() => setTab('exercises')} />}
         {tab === 'exercises' && <Exercises journal={journal} save={saveJournal} />}
         {tab === 'history' && <History journal={journal} rows={rows} save={saveJournal} />}
         {tab === 'analytics' && (
@@ -125,6 +127,8 @@ export function Shell({
         )}
         {tab === 'settings' && <Settings contents={contents} me={me} save={persist} />}
       </motion.main>
+
+      {timer.view}
 
       <AnimatePresence>
         {toast && (

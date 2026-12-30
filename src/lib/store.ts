@@ -16,6 +16,7 @@ import {
   addUser,
   FIRST_ID,
   newJournal,
+  upgradeJournal,
   type Account,
   type Contents,
   type Journal,
@@ -40,7 +41,7 @@ export interface Login {
 }
 
 /** A user's profile file. The logs are in a file per year, so that a save stays small. */
-type StoredProfile = Pick<Journal, 'unit' | 'exercises'> & { years: string[] };
+type StoredProfile = Pick<Journal, 'unit' | 'exercises'> & { routines?: Journal['routines']; years: string[] };
 
 type Read = (path: string) => Promise<string | null>;
 
@@ -61,9 +62,9 @@ function byYear(logs: Log[]): Map<string, Log[]> {
 }
 
 /** A user's files before encryption, by path. */
-function toFiles(id: string, { unit, exercises, logs }: Journal) {
+function toFiles(id: string, { unit, exercises, routines, logs }: Journal) {
   const years = byYear(logs);
-  const profile: StoredProfile = { unit, exercises, years: [...years.keys()].sort() };
+  const profile: StoredProfile = { unit, exercises, routines, years: [...years.keys()].sort() };
   return new Map<string, unknown>([
     [profilePath(id), profile],
     ...[...years].map(([year, entries]) => [yearPath(id, year), entries] as const),
@@ -75,7 +76,7 @@ async function readJournal(session: Session, read: Read): Promise<Journal> {
   const text = await read(path);
   // A new user has no files until their first save.
   if (!text) return newJournal();
-  const { unit, exercises, years } = await openFile<StoredProfile>(session, path, text);
+  const { unit, exercises, routines = [], years } = await openFile<StoredProfile>(session, path, text);
   const logs = await Promise.all(
     years.map(async (year) => {
       const file = yearPath(session.userId, year);
@@ -84,7 +85,7 @@ async function readJournal(session: Session, read: Read): Promise<Journal> {
       return openFile<Log[]>(session, file, found);
     }),
   );
-  return { unit, exercises, logs: logs.flat() };
+  return upgradeJournal({ unit, exercises, routines, logs: logs.flat() });
 }
 
 /** The latest commit, and a way to read the files in it. */
@@ -123,7 +124,8 @@ async function current(backend: Backend, session: Session, token: string) {
   const shared = await decryptAccounts(text, session);
   const records = readRecords(text);
   const mine = records.find((r) => r.id === session.userId)!;
-  const journal = await openRecordJournal(session, mine);
+  const stored = await openRecordJournal(session, mine);
+  const journal = stored && upgradeJournal(stored);
   if (accounts && !journal) return { ...found, shared, records };
 
   const writes: Writes = {};
@@ -172,7 +174,8 @@ export async function unlock(backend: Backend, { username, password }: Login): P
   } catch (error) {
     // Refused logins must not fall back to the public copy.
     if (!(error instanceof GitHubError) && !(error instanceof TypeError)) throw error;
-    const journal = (await openRecordJournal(session, record)) ?? (await readJournal(session, readPublic));
+    const stored = await openRecordJournal(session, record);
+    const journal = stored ? upgradeJournal(stored) : await readJournal(session, readPublic);
     const warning = 'Could not check GitHub for the latest copy. If saving fails, the token may need replacing.';
     return { session, contents: { ...shared, journal }, warning };
   }

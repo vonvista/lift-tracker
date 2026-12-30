@@ -19,9 +19,13 @@ export interface Row {
   /** `muscle` and any others the exercise works. */
   muscles: Muscle[];
   day: string;
+  /** The heaviest working set, and its reps. Warm-up sets never count. */
   weight: number;
+  topReps: number;
   volume: number;
   e1rm: number;
+  sets: number;
+  reps: number;
 }
 
 export function toRows(journal: Journal, unit: Unit): Row[] {
@@ -30,7 +34,10 @@ export function toRows(journal: Journal, unit: Unit): Row[] {
     .flatMap((log) => {
       const exercise = exercises.get(log.exerciseId);
       if (!exercise) return [];
-      const weight = convert(log.weight, log.unit, unit);
+      const working = log.sets
+        .filter((s) => s.type !== 'warmup')
+        .map((s) => ({ weight: convert(s.weight, log.unit, unit), reps: s.reps }));
+      const top = working.reduce((best, s) => (s.weight > best.weight ? s : best), working[0] ?? { weight: 0, reps: 0 });
       return [
         {
           log,
@@ -38,9 +45,12 @@ export function toRows(journal: Journal, unit: Unit): Row[] {
           muscle: exercise.muscle,
           muscles: musclesOf(exercise),
           day: dayKey(new Date(log.performedAt)),
-          weight,
-          volume: weight * log.reps * log.sets,
-          e1rm: oneRepMax(weight, log.reps),
+          weight: top.weight,
+          topReps: top.reps,
+          volume: working.reduce((sum, s) => sum + s.weight * s.reps, 0),
+          e1rm: Math.max(0, ...working.map((s) => oneRepMax(s.weight, s.reps))),
+          sets: working.length,
+          reps: working.reduce((sum, s) => sum + s.reps, 0),
         },
       ];
     })
@@ -50,8 +60,8 @@ export function toRows(journal: Journal, unit: Unit): Row[] {
 export function summarize(rows: Row[]) {
   return {
     workouts: new Set(rows.map((r) => r.day)).size,
-    sets: rows.reduce((sum, r) => sum + r.log.sets, 0),
-    reps: rows.reduce((sum, r) => sum + r.log.reps * r.log.sets, 0),
+    sets: rows.reduce((sum, r) => sum + r.sets, 0),
+    reps: rows.reduce((sum, r) => sum + r.reps, 0),
     volume: rows.reduce((sum, r) => sum + r.volume, 0),
   };
 }
@@ -105,7 +115,8 @@ export function byMuscle(rows: Row[]) {
 
 /** Personal records per exercise. Ties keep the earliest date. */
 export function records(rows: Row[]) {
-  return [...groupBy(rows, (r) => r.log.exerciseId)]
+  const worked = rows.filter((r) => r.sets > 0);
+  return [...groupBy(worked, (r) => r.log.exerciseId)]
     .flatMap(([exerciseId, group]) => {
       const [first] = group;
       if (!first) return [];

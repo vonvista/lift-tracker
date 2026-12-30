@@ -3,7 +3,7 @@ import { removeLog, updateLog, type Journal } from '../lib/data';
 import { atDay, dayKey, formatDay } from '../lib/dates';
 import { groupBy, type Row } from '../lib/stats';
 import { Field, formatNumber, Icon, useAction } from './common';
-import { toEntry, type Draft } from './entry';
+import { describeSets, editDraft, toEntry } from './entry';
 import { EntryFields } from './EntryFields';
 import { MUSCLE_CHOICES, MuscleIcon } from './MuscleIcon';
 import { Select } from './Select';
@@ -13,14 +13,7 @@ const PAGE = 15;
 
 function Editor({ row, journal, save, onClose }: { row: Row; journal: Journal; save: SaveJournal; onClose: () => void }) {
   const [day, setDay] = useState(row.day);
-  const [draft, setDraft] = useState<Draft>({
-    id: row.log.id,
-    exerciseId: row.log.exerciseId,
-    weight: String(row.log.weight),
-    unit: row.log.unit,
-    reps: String(row.log.reps),
-    sets: String(row.log.sets),
-  });
+  const [draft, setDraft] = useState(() => editDraft(row.log));
   const { busy, error, submit } = useAction();
 
   const update = async () => {
@@ -94,8 +87,9 @@ export function History({ journal, rows, save }: { journal: Journal; rows: Row[]
                         {r.muscles.map((m) => (
                           <span key={m} className="tag">{m}</span>
                         ))}
+                        {r.log.superset && <span className="tag">Superset</span>}
                         <div className="figures">
-                          {formatNumber(r.weight, 1)} {journal.unit} × {r.log.reps} reps × {r.log.sets} sets
+                          {describeSets(r.log.sets, r.log.unit, (w) => formatNumber(w, 2))}
                         </div>
                       </div>
                       <button className="icon-button" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r.log.id)}>

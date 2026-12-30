@@ -1,6 +1,6 @@
 /** Made-up data held in memory, for development only (`?demo`). */
 import { createUser, encryptAccounts } from './crypto';
-import { addExercise, addLogs, newJournal, type Entry, type Muscle } from './data';
+import { addExercise, addLogs, newJournal, saveRoutine, type Entry, type Muscle } from './data';
 import { addDays } from './dates';
 import type { Backend } from './github';
 import { memoryBackend } from './memory';
@@ -37,13 +37,24 @@ export async function demoBackend(): Promise<Backend> {
     const entries: Entry[] = (PLAN[i % PLAN.length] ?? []).map(([name, , weight, reps], j) => ({
       id: `demo-${i}-${j}`,
       exerciseId: name,
-      weight: Math.round((weight * (1 + i / 320) + ((i * 7 + j) % 3) * 2.5) / 2.5) * 2.5,
       unit: 'lb',
-      reps: reps + (i % 4 === 0 ? 1 : 0),
-      sets: j === 0 ? 4 : 3,
+      sets: Array.from({ length: j === 0 ? 4 : 3 }, () => ({
+        weight: Math.round((weight * (1 + i / 320) + ((i * 7 + j) % 3) * 2.5) / 2.5) * 2.5,
+        reps: reps + (i % 4 === 0 ? 1 : 0),
+      })),
     }));
     journal = addLogs(journal, date.toISOString(), entries);
   }
+
+  journal = saveRoutine(journal, {
+    id: 'push',
+    name: 'Push day',
+    items: [
+      { exerciseId: 'Bench press', sets: 4 },
+      { exerciseId: 'Overhead press', sets: 3 },
+      { exerciseId: 'Triceps pushdown', sets: 3, linked: true },
+    ],
+  });
 
   // A second, empty user to try logging in as.
   const kdf = { memoryKiB: 1024, iterations: 1, parallelism: 1 };

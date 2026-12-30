@@ -293,7 +293,7 @@ export default function Analytics({ rows, unit }: { rows: Row[]; unit: Unit }) {
                 <tr key={r.exerciseId}>
                   <td>{r.name}</td>
                   <td>
-                    {formatNumber(r.heaviest.weight, 1)} {unit} × {r.heaviest.log.reps}
+                    {formatNumber(r.heaviest.weight, 1)} {unit} × {r.heaviest.topReps}
                     <span className="hint">{formatDay(r.heaviest.day)}</span>
                   </td>
                   <td>

@@ -7,7 +7,7 @@ import { newPassword, newUser, save, setup, unlock, type Change } from './store'
 import singleFile from './single-file.fixture.json';
 
 const kdf = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
-const entry = (id: string): Entry => ({ id, exerciseId: 'squat', weight: 80, unit: 'kg', reps: 5, sets: 3 });
+const entry = (id: string): Entry => ({ id, exerciseId: 'squat', unit: 'kg', sets: [{ weight: 80, reps: 5 }] });
 const von = { username: 'von', password: 'pw' };
 const sam = { username: 'sam', password: 'other' };
 
@@ -95,6 +95,8 @@ describe('store', () => {
     const owner = await unlock(backend, von);
     expect(owner.warning).toBeUndefined();
     expect(owner.contents.journal.logs.map((l) => l.id)).toEqual(['a', 'b']);
+    // Saved with one set of numbers for all sets, and read back as separate sets.
+    expect(owner.contents.journal.logs[0]?.sets).toEqual(Array.from({ length: 3 }, () => ({ weight: 80, reps: 5 })));
     expect([...files.keys()].sort()).toEqual(
       [ACCOUNTS, yearPath('default', '2025'), yearPath('default', '2026'), profilePath('default')].sort(),
     );
