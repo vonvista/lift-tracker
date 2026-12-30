@@ -1,4 +1,4 @@
-import { latestLog, type Profile, type Entry, type Log, type Unit } from '../lib/data';
+import { latestLog, type Journal, type Entry, type Log, type Unit } from '../lib/data';
 
 /** A form's version of a log: numbers stay as typed until saving. */
 export interface Draft {
@@ -30,16 +30,16 @@ export const fromLog = ({ weight, unit, reps, sets }: Log) => ({
  * Picks an exercise and fills in what was lifted last time. For one with no history, numbers
  * that were filled in for the previous choice are cleared, and typed ones are kept.
  */
-export function chooseExercise(draft: Draft, exerciseId: string, profile: Profile): Draft {
-  const last = latestLog(profile, exerciseId);
+export function chooseExercise(draft: Draft, exerciseId: string, journal: Journal): Draft {
+  const last = latestLog(journal, exerciseId);
   if (last) return { ...draft, exerciseId, ...fromLog(last) };
-  const previous = latestLog(profile, draft.exerciseId);
+  const previous = latestLog(journal, draft.exerciseId);
   const filled = previous && Object.entries(fromLog(previous)).every(([key, value]) => draft[key as keyof Draft] === value);
   return filled ? { ...draft, exerciseId, weight: '', reps: '', sets: '3' } : { ...draft, exerciseId };
 }
 
-export function toEntry(draft: Draft, profile: Profile): Entry {
-  const exercise = profile.exercises.find((e) => e.id === draft.exerciseId);
+export function toEntry(draft: Draft, journal: Journal): Entry {
+  const exercise = journal.exercises.find((e) => e.id === draft.exerciseId);
   if (!exercise) throw new Error('Choose an exercise for every entry.');
   const { name } = exercise;
   const weight = Number(draft.weight);

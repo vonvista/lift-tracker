@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addExercise, addLogs, newProfile } from '../lib/data';
+import { addExercise, addLogs, newJournal } from '../lib/data';
 import { chooseExercise, newDraft } from './entry';
 
 const at = '2026-03-04T10:00:00.000Z';
 const entry = { exerciseId: 'bench', weight: 135, unit: 'lb', reps: 8, sets: 4 } as const;
-let profile = addExercise(newProfile('p', 'P'), { id: 'bench', name: 'Bench press', muscle: 'Chest' });
+let profile = addExercise(newJournal(), { id: 'bench', name: 'Bench press', muscle: 'Chest' });
 profile = addExercise(profile, { id: 'squat', name: 'Squat', muscle: 'Quads' });
 profile = addLogs(profile, '2026-03-01T10:00:00.000Z', [{ ...entry, id: 'old', weight: 100 }]);
 profile = addLogs(profile, at, [{ ...entry, id: 'a', weight: 125 }, { ...entry, id: 'b' }]);

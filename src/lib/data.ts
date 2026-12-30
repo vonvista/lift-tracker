@@ -35,18 +35,30 @@ export interface Log {
   sets: number;
 }
 
-/** One person's log. Each profile has its own exercises. */
-export interface Profile {
-  id: string;
-  name: string;
+/** One user's log. Only their password opens it. */
+export interface Journal {
   unit: Unit;
   exercises: Exercise[];
   logs: Log[];
 }
 
-export interface Contents {
+export interface Account {
+  id: string;
+  username: string;
+  /** Can remove users and replace the GitHub token. */
+  superuser: boolean;
+  publicKey: string;
+}
+
+/** What every user can read. */
+export interface Shared {
   githubToken: string;
-  profiles: Profile[];
+  accounts: Account[];
+}
+
+/** What a logged-in user sees. */
+export interface Contents extends Shared {
+  journal: Journal;
 }
 
 /** A log as entered in a form. `id` is fixed before saving. */
@@ -59,116 +71,106 @@ export interface Entry {
   sets: number;
 }
 
-/** Fixed, so that data from before profiles gets the same id every time it is read. */
-const FIRST_ID = 'default';
-const FIRST_NAME = 'Von';
+export const newJournal = (): Journal => ({ unit: 'lb', exercises: [], logs: [] });
 
-export const newProfile = (id: string, name: string): Profile => ({ id, name, unit: 'lb', exercises: [], logs: [] });
+/** One person's data in the old format, where a single password opened everyone's. */
+export interface LegacyProfile extends Journal {
+  id: string;
+  name: string;
+}
 
-export const emptyContents = (githubToken: string): Contents => ({
-  githubToken,
-  profiles: [newProfile(FIRST_ID, FIRST_NAME)],
-});
+export interface LegacyContents {
+  githubToken: string;
+  profiles: LegacyProfile[];
+}
 
-/** The file's contents from before profiles existed. */
-type Unprofiled = { githubToken: string } & Pick<Profile, 'unit' | 'exercises' | 'logs'>;
+/** The id of the first journal, which becomes the superuser. */
+export const FIRST_ID = 'default';
 
-/** Moves data saved before profiles existed into the first one. */
-export function upgrade(stored: Contents | Unprofiled): Contents {
+/** The old format from before profiles existed. */
+type Unprofiled = { githubToken: string } & Journal;
+
+export function upgradeLegacy(stored: LegacyContents | Unprofiled): LegacyContents {
   if ('profiles' in stored) return stored;
   const { githubToken, ...data } = stored;
-  return { githubToken, profiles: [{ id: FIRST_ID, name: FIRST_NAME, ...data }] };
+  return { githubToken, profiles: [{ id: FIRST_ID, name: 'Von', ...data }] };
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function checkName(profile: Profile, exercise: Exercise) {
+function checkName(journal: Journal, exercise: Exercise) {
   if (!exercise.name.trim()) throw new Error('The exercise needs a name.');
-  if (profile.exercises.some((e) => e.id !== exercise.id && sameName(e.name, exercise.name))) {
+  if (journal.exercises.some((e) => e.id !== exercise.id && sameName(e.name, exercise.name))) {
     throw new Error(`You already have an exercise called ${exercise.name.trim()}.`);
   }
 }
 
 /** An exercise already saved (same id) is skipped, so trying a save again is harmless. */
-export function addExercise(profile: Profile, exercise: Exercise): Profile {
-  if (profile.exercises.some((e) => e.id === exercise.id)) return profile;
-  checkName(profile, exercise);
-  return { ...profile, exercises: [...profile.exercises, { ...exercise, name: exercise.name.trim() }] };
+export function addExercise(journal: Journal, exercise: Exercise): Journal {
+  if (journal.exercises.some((e) => e.id === exercise.id)) return journal;
+  checkName(journal, exercise);
+  return { ...journal, exercises: [...journal.exercises, { ...exercise, name: exercise.name.trim() }] };
 }
 
-export function updateExercise(profile: Profile, exercise: Exercise): Profile {
-  if (!profile.exercises.some((e) => e.id === exercise.id)) throw new Error('That exercise was deleted somewhere else.');
-  checkName(profile, exercise);
+export function updateExercise(journal: Journal, exercise: Exercise): Journal {
+  if (!journal.exercises.some((e) => e.id === exercise.id)) throw new Error('That exercise was deleted somewhere else.');
+  checkName(journal, exercise);
   const next = { ...exercise, name: exercise.name.trim() };
-  return { ...profile, exercises: profile.exercises.map((e) => (e.id === next.id ? next : e)) };
+  return { ...journal, exercises: journal.exercises.map((e) => (e.id === next.id ? next : e)) };
 }
 
 /** Takes the exercise's logs with it. */
-export const removeExercise = (profile: Profile, id: string): Profile => ({
-  ...profile,
-  exercises: profile.exercises.filter((e) => e.id !== id),
-  logs: profile.logs.filter((l) => l.exerciseId !== id),
+export const removeExercise = (journal: Journal, id: string): Journal => ({
+  ...journal,
+  exercises: journal.exercises.filter((e) => e.id !== id),
+  logs: journal.logs.filter((l) => l.exerciseId !== id),
 });
 
-function toLog(profile: Profile, entry: Entry, performedAt: string): Log {
+function toLog(journal: Journal, entry: Entry, performedAt: string): Log {
   const { id, exerciseId, weight, unit, reps, sets } = entry;
-  if (!profile.exercises.some((e) => e.id === exerciseId)) throw new Error('That exercise no longer exists.');
+  if (!journal.exercises.some((e) => e.id === exerciseId)) throw new Error('That exercise no longer exists.');
   return { id, exerciseId, performedAt, weight, unit, reps, sets };
 }
 
 /** Entries already saved (same id) are skipped, so trying a save again cannot duplicate them. */
-export function addLogs(profile: Profile, performedAt: string, entries: Entry[]): Profile {
-  const saved = new Set(profile.logs.map((l) => l.id));
-  const added = entries.filter((e) => !saved.has(e.id)).map((e) => toLog(profile, e, performedAt));
-  return { ...profile, logs: [...profile.logs, ...added] };
+export function addLogs(journal: Journal, performedAt: string, entries: Entry[]): Journal {
+  const saved = new Set(journal.logs.map((l) => l.id));
+  const added = entries.filter((e) => !saved.has(e.id)).map((e) => toLog(journal, e, performedAt));
+  return { ...journal, logs: [...journal.logs, ...added] };
 }
 
-export function updateLog(profile: Profile, performedAt: string, entry: Entry): Profile {
-  if (!profile.logs.some((l) => l.id === entry.id)) throw new Error('That log was deleted somewhere else.');
-  const log = toLog(profile, entry, performedAt);
-  return { ...profile, logs: profile.logs.map((l) => (l.id === log.id ? log : l)) };
+export function updateLog(journal: Journal, performedAt: string, entry: Entry): Journal {
+  if (!journal.logs.some((l) => l.id === entry.id)) throw new Error('That log was deleted somewhere else.');
+  const log = toLog(journal, entry, performedAt);
+  return { ...journal, logs: journal.logs.map((l) => (l.id === log.id ? log : l)) };
 }
 
 /** The most recent log of an exercise. Of several at the same time, the one entered last. */
-export const latestLog = (profile: Profile, exerciseId: string, exceptId?: string): Log | undefined =>
-  profile.logs
+export const latestLog = (journal: Journal, exerciseId: string, exceptId?: string): Log | undefined =>
+  journal.logs
     .filter((l) => l.exerciseId === exerciseId && l.id !== exceptId)
     .sort((a, b) => a.performedAt.localeCompare(b.performedAt))
     .at(-1);
 
-export const removeLog = (profile: Profile, id: string): Profile => ({
-  ...profile,
-  logs: profile.logs.filter((l) => l.id !== id),
+export const removeLog = (journal: Journal, id: string): Journal => ({
+  ...journal,
+  logs: journal.logs.filter((l) => l.id !== id),
 });
 
-function checkProfileName(contents: Contents, id: string, name: string) {
-  if (!name.trim()) throw new Error('The profile needs a name.');
-  if (contents.profiles.some((p) => p.id !== id && sameName(p.name, name))) {
-    throw new Error(`There is already a profile called ${name.trim()}.`);
-  }
+export const findAccount = <T extends { username: string }>(accounts: T[], username: string): T | undefined =>
+  accounts.find((a) => sameName(a.username, username));
+
+/** An account already saved (same id) is skipped, so trying a save again is harmless. */
+export function addAccount<T extends Shared>(shared: T, account: Account): T {
+  if (shared.accounts.some((a) => a.id === account.id)) return shared;
+  const username = account.username.trim();
+  if (!username) throw new Error('The user needs a username.');
+  if (findAccount(shared.accounts, username)) throw new Error(`There is already a user called ${username}.`);
+  return { ...shared, accounts: [...shared.accounts, { ...account, username }] };
 }
 
-/** A profile already saved (same id) is skipped, so trying a save again is harmless. */
-export function addProfile(contents: Contents, id: string, name: string): Contents {
-  if (contents.profiles.some((p) => p.id === id)) return contents;
-  checkProfileName(contents, id, name);
-  return { ...contents, profiles: [...contents.profiles, newProfile(id, name.trim())] };
-}
-
-/** Applies a change to one profile. */
-export function inProfile(contents: Contents, id: string, change: (profile: Profile) => Profile): Contents {
-  if (!contents.profiles.some((p) => p.id === id)) throw new Error('That profile was deleted somewhere else.');
-  return { ...contents, profiles: contents.profiles.map((p) => (p.id === id ? change(p) : p)) };
-}
-
-export function renameProfile(contents: Contents, id: string, name: string): Contents {
-  checkProfileName(contents, id, name);
-  return inProfile(contents, id, (p) => ({ ...p, name: name.trim() }));
-}
-
-/** Takes the profile's exercises and logs with it. */
-export function removeProfile(contents: Contents, id: string): Contents {
-  const profiles = contents.profiles.filter((p) => p.id !== id);
-  if (profiles.length === 0) throw new Error('You need at least one profile.');
-  return { ...contents, profiles };
+export function removeAccount<T extends Shared>(shared: T, id: string, actingId: string): T {
+  if (!shared.accounts.some((a) => a.id === actingId && a.superuser)) throw new Error('Only a superuser can remove users.');
+  if (id === actingId) throw new Error('You cannot remove yourself.');
+  return { ...shared, accounts: shared.accounts.filter((a) => a.id !== id) };
 }

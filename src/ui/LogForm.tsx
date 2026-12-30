@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { addLogs, type Profile } from '../lib/data';
+import { addLogs, type Journal } from '../lib/data';
 import { atDay, dayKey } from '../lib/dates';
 import { Field, Icon, useAction } from './common';
 import { newDraft, toEntry, type Draft } from './entry';
 import { EntryFields } from './EntryFields';
-import type { SaveProfile } from './Shell';
+import type { SaveJournal } from './Shell';
 
-/** Each profile has its own unsaved workout. */
-const storageKey = (profileId: string) => `lift-workout:${profileId}`;
+/** Each user has their own unsaved workout. */
+const storageKey = (userId: string) => `lift-workout:${userId}`;
 
 interface Workout {
   day: string;
@@ -16,39 +16,39 @@ interface Workout {
 }
 
 /** An unsaved workout survives locking and reloading, until the tab is closed. */
-function restore(profile: Profile): Workout {
+function restore(userId: string, journal: Journal): Workout {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey(profile.id)) ?? '') as Workout;
+    const saved = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? '') as Workout;
     if (saved.day && saved.drafts.length) return saved;
   } catch {
     // Nothing saved.
   }
-  return { day: dayKey(new Date()), drafts: [newDraft(profile.unit)] };
+  return { day: dayKey(new Date()), drafts: [newDraft(journal.unit)] };
 }
 
-export function LogForm({ profile, save, onAddExercise }: { profile: Profile; save: SaveProfile; onAddExercise: () => void }) {
-  const [workout, setWorkout] = useState(() => restore(profile));
+export function LogForm({ userId, journal, save, onAddExercise }: { userId: string; journal: Journal; save: SaveJournal; onAddExercise: () => void }) {
+  const [workout, setWorkout] = useState(() => restore(userId, journal));
   const { day, drafts } = workout;
   const { busy, error, submit } = useAction();
 
   useEffect(() => {
     const started = drafts.some((d) => d.exerciseId || d.weight || d.reps);
-    if (started) sessionStorage.setItem(storageKey(profile.id), JSON.stringify(workout));
-    else sessionStorage.removeItem(storageKey(profile.id));
-  }, [workout, drafts, profile.id]);
+    if (started) sessionStorage.setItem(storageKey(userId), JSON.stringify(workout));
+    else sessionStorage.removeItem(storageKey(userId));
+  }, [workout, drafts, userId]);
 
   const setDrafts = (next: (drafts: Draft[]) => Draft[]) => setWorkout((w) => ({ ...w, drafts: next(w.drafts) }));
 
   const saveWorkout = async () => {
-    const entries = drafts.map((d) => toEntry(d, profile));
+    const entries = drafts.map((d) => toEntry(d, journal));
     const performedAt = atDay(day, new Date());
     const count = entries.length === 1 ? '1 exercise' : `${entries.length} exercises`;
     await save((c) => addLogs(c, performedAt, entries), `Saved ${count}`);
-    sessionStorage.removeItem(storageKey(profile.id));
-    setWorkout({ day: dayKey(new Date()), drafts: [newDraft(profile.unit)] });
+    sessionStorage.removeItem(storageKey(userId));
+    setWorkout({ day: dayKey(new Date()), drafts: [newDraft(journal.unit)] });
   };
 
-  if (profile.exercises.length === 0) {
+  if (journal.exercises.length === 0) {
     return (
       <section className="card">
         <h2>Add an exercise first</h2>
@@ -84,12 +84,12 @@ export function LogForm({ profile, save, onAddExercise }: { profile: Profile; sa
                   </button>
                 )}
               </div>
-              <EntryFields draft={draft} profile={profile} autofill onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
+              <EntryFields draft={draft} journal={journal} autofill onChange={(next) => setDrafts((all) => all.map((d) => (d.id === next.id ? next : d)))} />
             </motion.section>
           ))}
         </AnimatePresence>
 
-        <button type="button" className="dashed" onClick={() => setDrafts((all) => [...all, newDraft(profile.unit)])}>
+        <button type="button" className="dashed" onClick={() => setDrafts((all) => [...all, newDraft(journal.unit)])}>
           + Add another exercise
         </button>
         {error && <p className="error">{error}</p>}

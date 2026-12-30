@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
-import type { Session } from '../lib/crypto';
-import { inProfile, type Contents, type Profile, type Unit } from '../lib/data';
+import type { Session, UserRecord } from '../lib/crypto';
+import type { Contents, Journal, Unit } from '../lib/data';
 import type { Backend } from '../lib/github';
 import { save, type Change, type Unlocked } from '../lib/store';
 import { toRows } from '../lib/stats';
@@ -9,7 +9,6 @@ import { errorMessage, Icon, Logo, Segmented } from './common';
 import { Exercises } from './Exercises';
 import { History } from './History';
 import { LogForm } from './LogForm';
-import { Select } from './Select';
 import { Settings } from './Settings';
 import { useAutoLock } from './useAutoLock';
 
@@ -26,18 +25,15 @@ const TABS = [
 
 type Tab = (typeof TABS)[number][0];
 
-/** Which profile this device last used. */
-const PROFILE_KEY = 'lift-profile';
-
 export type Save = (
   change: Change,
   message: string,
-  /** A new password's session, or a new GitHub token to read and write with. */
-  replace?: { session?: Session; token?: string },
+  /** New user records, a new password's session, or a new GitHub token to read and write with. */
+  extra?: { added?: UserRecord[]; session?: Session; token?: string },
 ) => Promise<void>;
 
-/** Saves a change to the profile being shown. */
-export type SaveProfile = (change: (profile: Profile) => Profile, message: string) => Promise<void>;
+/** Saves a change to the logged-in user's own log. */
+export type SaveJournal = (change: (journal: Journal) => Journal, message: string) => Promise<void>;
 
 export function Shell({
   backend,
@@ -53,7 +49,6 @@ export function Shell({
   const { contents, warning } = unlocked;
   const [tab, setTab] = useState<Tab>('log');
   const [toast, setToast] = useState('');
-  const [profileId, setProfileId] = useState(() => localStorage.getItem(PROFILE_KEY));
   const toastTimer = useRef(0);
   useAutoLock(onLock);
 
@@ -68,11 +63,11 @@ export function Shell({
   const queue = useRef(Promise.resolve());
 
   const persist: Save = useCallback(
-    (change, message, replace) => {
+    (change, message, extra) => {
       const run = queue.current.then(async () => {
         const { session, token } = latest.current;
-        const next = replace?.session ?? session;
-        const saved = await save(backend, session, replace?.token ?? token, change, next);
+        const next = extra?.session ?? session;
+        const saved = await save(backend, session, extra?.token ?? token, change, { next, added: extra?.added });
         latest.current = { session: next, token: saved.githubToken };
         onSaved(saved, latest.current.session);
         notify(message);
@@ -83,30 +78,25 @@ export function Shell({
     [backend, notify, onSaved],
   );
 
-  // The one picked may have been deleted on another device.
-  const profile = contents.profiles.find((p) => p.id === profileId) ?? contents.profiles[0];
-  if (!profile) throw new Error('The data has no profiles.');
+  const { journal } = contents;
+  const me = contents.accounts.find((a) => a.id === unlocked.session.userId);
+  if (!me) throw new Error('This user has been removed.');
 
-  const selectProfile = (id: string) => {
-    localStorage.setItem(PROFILE_KEY, id);
-    setProfileId(id);
-  };
+  const saveJournal: SaveJournal = (change, message) => persist((c) => ({ ...c, journal: change(c.journal) }), message);
 
-  const saveProfile: SaveProfile = (change, message) => persist((c) => inProfile(c, profile.id, change), message);
-
-  const rows = useMemo(() => toRows(profile, profile.unit), [profile]);
+  const rows = useMemo(() => toRows(journal, journal.unit), [journal]);
   // A quick action with no form to show an error in.
   const setUnit = (unit: Unit) =>
-    void saveProfile((p) => ({ ...p, unit }), `Showing ${unit}`).catch((error: unknown) => notify(errorMessage(error)));
+    void saveJournal((j) => ({ ...j, unit }), `Showing ${unit}`).catch((error: unknown) => notify(errorMessage(error)));
 
   return (
     <div className="shell">
       <header>
         <Logo />
         <h1>Lift Tracker</h1>
-        <Select label="Profile" hideLabel value={profile.id} groups={[{ options: contents.profiles.map((p) => ({ value: p.id, label: p.name })) }]} onChange={selectProfile} />
-        <Segmented label="Display unit" value={profile.unit} options={[['lb', 'lb'], ['kg', 'kg']]} onChange={setUnit} />
-        <button className="icon-button" aria-label="Lock" title="Lock" onClick={() => onLock()}>
+        <span className="username">{me.username}</span>
+        <Segmented label="Display unit" value={journal.unit} options={[['lb', 'lb'], ['kg', 'kg']]} onChange={setUnit} />
+        <button className="icon-button" aria-label="Log out" title="Log out" onClick={() => onLock()}>
           <Icon name="lock" />
         </button>
       </header>
@@ -124,16 +114,16 @@ export function Shell({
 
       {warning && <p className="banner">{warning}</p>}
 
-      <motion.main key={`${profile.id}:${tab}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-        {tab === 'log' && <LogForm profile={profile} save={saveProfile} onAddExercise={() => setTab('exercises')} />}
-        {tab === 'exercises' && <Exercises profile={profile} save={saveProfile} />}
-        {tab === 'history' && <History profile={profile} rows={rows} save={saveProfile} />}
+      <motion.main key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+        {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onAddExercise={() => setTab('exercises')} />}
+        {tab === 'exercises' && <Exercises journal={journal} save={saveJournal} />}
+        {tab === 'history' && <History journal={journal} rows={rows} save={saveJournal} />}
         {tab === 'analytics' && (
           <Suspense fallback={<div className="spinner" />}>
-            <Analytics rows={rows} unit={profile.unit} />
+            <Analytics rows={rows} unit={journal.unit} />
           </Suspense>
         )}
-        {tab === 'settings' && <Settings contents={contents} profile={profile} save={persist} onSelect={selectProfile} />}
+        {tab === 'settings' && <Settings contents={contents} me={me} save={persist} />}
       </motion.main>
 
       <AnimatePresence>

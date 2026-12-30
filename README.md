@@ -4,11 +4,15 @@ A workout log hosted on GitHub Pages from a public repository. The site is stati
 database is one encrypted file, `lifts.enc.json`, on the `data` branch. Saving commits to that branch
 only, so it does not redeploy the site or get in the way of code pushes.
 
-## Profiles
+## Users
 
-One password opens every profile. Each has its own exercises, logs and unit; add, rename or delete them
-in Settings. Data saved before profiles existed appears as the first one, and is written in the new
-shape on the next save. Reload other open tabs after updating the site.
+Each user logs in with a username and password and sees only their own exercises and logs. Any user can
+add users in Settings. The first one, `von`, is the superuser, who can also remove users and replace the
+GitHub token. There is no password reset: a user who forgets theirs has to be removed and added again,
+which deletes their logs.
+
+A file from before logins existed is converted on first opening: enter the old password, then choose a
+login for each profile. Reload other open tabs after updating the site.
 
 ## One-time setup
 
@@ -18,7 +22,7 @@ shape on the next save. Reload other open tabs after updating the site.
 4. Settings → Pages → Source: **GitHub Actions**. Run the workflow again if the first run failed.
 5. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new): only this
    repository, **Contents: Read and write**, nothing else.
-6. Open the site, paste the token and choose a password. This creates the `data` branch.
+6. Open the site, paste the token and choose a username and password. This creates the `data` branch.
 
 When the token expires, create a new one and use Settings → Replace GitHub token.
 
@@ -29,20 +33,24 @@ When the token expires, create a new one and use Settings → Replace GitHub tok
     npm test
     npm run build
 
-**Without GitHub:** open `http://localhost:5173/?demo` and use the password `12345678`. The data
+**Without GitHub:** open `http://localhost:5173/?demo` and log in as `von` or `guest` with the password `12345678`. The data
 is made up and lives in memory, so a reload resets it. This exists only in the dev server.
 
-**With your real data:** after the setup above, open `http://localhost:5173/` and use your own
-password. Saving there changes your real logs.
+**With your real data:** after the setup above, open `http://localhost:5173/` and log in as
+yourself. Saving there changes your real logs.
 
 ## Security
 
-- The data file is public. It is encrypted with AES-256-GCM, and the password is stretched with
-  Argon2id (64 MiB, 3 passes).
-- Anyone can download the file and try to guess the password offline. Use a long one used nowhere else.
-- The GitHub token is inside the file. Whoever learns the password can change the data and, because
-  the token has write access to the repository, the site's code.
-- Git history keeps old versions, which open with the password used at the time. After a password
-  leak, replace the token too.
+- The data file is public. Apart from usernames it is encrypted with AES-256-GCM, and passwords are
+  stretched with Argon2id (64 MiB, 3 passes).
+- Anyone can download the file and try to guess passwords offline. Everyone needs a long one used
+  nowhere else, and should change the one they were given.
+- **Only give logins to people you trust.** Every user can read the GitHub token, and it has write
+  access to the repository: they could wipe the data or change the site's code to capture passwords.
+- For the same reason, superuser limits are enforced by the app only, not against someone using the
+  token directly.
+- After removing a user, replace the token. Their logs stay in Git history.
+- Git history keeps old versions, which open with the passwords used at the time, including the single
+  password used before logins existed.
 - The number and timing of saves are visible in the commit history. Their contents are not.
-- The app locks after 3 hours of inactivity. There is no password reset.
+- The app locks after 3 hours of inactivity.

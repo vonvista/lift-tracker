@@ -1,6 +1,6 @@
 /** An in-memory stand-in for GitHub with made-up data, for development only (`?demo`). */
-import { createSession, encrypt } from './crypto';
-import { addExercise, addLogs, addProfile, emptyContents, newProfile, type Entry, type Muscle } from './data';
+import { createUser, encrypt } from './crypto';
+import { addExercise, addLogs, newJournal, type Entry, type Muscle } from './data';
 import { addDays } from './dates';
 import { GitHubError, type Backend } from './github';
 
@@ -26,8 +26,8 @@ const PLAN: [string, Muscle, number, number][][] = [
 
 export async function demoBackend(): Promise<Backend> {
   const today = new Date();
-  let profile = newProfile('default', 'Von');
-  for (const [name, muscle] of PLAN.flat()) profile = addExercise(profile, { id: name, name, muscle });
+  let journal = newJournal();
+  for (const [name, muscle] of PLAN.flat()) journal = addExercise(journal, { id: name, name, muscle });
   for (let i = 0; i < 90; i++) {
     const date = addDays(today, -210 + Math.round(i * 2.33));
     date.setHours(18, 0);
@@ -39,14 +39,15 @@ export async function demoBackend(): Promise<Backend> {
       reps: reps + (i % 4 === 0 ? 1 : 0),
       sets: j === 0 ? 4 : 3,
     }));
-    profile = addLogs(profile, date.toISOString(), entries);
+    journal = addLogs(journal, date.toISOString(), entries);
   }
 
-  // A second, empty profile to try switching with.
-  const contents = addProfile({ ...emptyContents('demo-token'), profiles: [profile] }, 'guest', 'Guest');
-
-  const session = await createSession(DEMO_PASSWORD, { memoryKiB: 1024, iterations: 1, parallelism: 1 });
-  let text = await encrypt(contents, session);
+  // A second, empty user to try logging in as.
+  const kdf = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
+  const von = await createUser('default', 'von', DEMO_PASSWORD, journal, kdf);
+  const guest = await createUser('guest', 'guest', DEMO_PASSWORD, newJournal(), kdf);
+  const accounts = [von, guest].map(({ record: { id, username, publicKey } }) => ({ id, username, publicKey, superuser: id === 'default' }));
+  let text = await encrypt({ githubToken: 'demo-token', accounts, journal }, von.session, [von.record, guest.record]);
   let version = 0;
   return {
     read: async () => ({ text, sha: String(version) }),

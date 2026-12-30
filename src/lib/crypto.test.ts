@@ -1,28 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { createSession, decrypt, encrypt, unlockFile } from './crypto';
-import { emptyContents } from './data';
+import { createUser, decrypt, encrypt, unlockFile } from './crypto';
+import { newJournal } from './data';
 
 const kdf = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
-const contents = emptyContents('secret-token');
+
+async function file() {
+  const von = await createUser('1', 'von', 'correct horse', { ...newJournal(), unit: 'kg' }, kdf);
+  const sam = await createUser('2', 'sam', 'battery staple', newJournal(), kdf);
+  const accounts = [von, sam].map(({ record: { id, username, publicKey } }) => ({ id, username, publicKey, superuser: id === '1' }));
+  const contents = { githubToken: 'secret-token', accounts, journal: { ...newJournal(), unit: 'kg' as const } };
+  const records = [von.record, sam.record];
+  return { von, sam, records, contents, text: await encrypt(contents, von.session, records) };
+}
 
 describe('data file', () => {
-  it('opens with the right password and hides its contents', async () => {
-    const text = await encrypt(contents, await createSession('correct horse', kdf));
+  it('opens with the right login and hides its contents', async () => {
+    const { text, contents } = await file();
     expect(text).not.toContain('secret-token');
-    expect((await unlockFile(text, 'correct horse')).contents).toEqual(contents);
-    await expect(unlockFile(text, 'wrong')).rejects.toThrow('Wrong password.');
+    expect((await unlockFile(text, ' VON ', 'correct horse')).contents).toEqual(contents);
+    await expect(unlockFile(text, 'von', 'battery staple')).rejects.toThrow('Wrong username or password.');
+    await expect(unlockFile(text, 'nobody', 'correct horse')).rejects.toThrow('Wrong username or password.');
+  });
+
+  it('gives each user only their own journal', async () => {
+    const { text, sam } = await file();
+    const mine = (await unlockFile(text, 'sam', 'battery staple')).contents;
+    expect(mine.journal.unit).toBe('lb');
+    const stolen = JSON.parse(text);
+    stolen.users[1].journal = stolen.users[0].journal;
+    await expect(decrypt(JSON.stringify(stolen), sam.session)).rejects.toThrow();
+  });
+
+  it('shuts a removed user out of later saves', async () => {
+    const { von, sam, records, contents } = await file();
+    const after = await encrypt({ ...contents, accounts: contents.accounts.slice(0, 1) }, von.session, records);
+    expect(JSON.parse(after).users).toHaveLength(1);
+    await expect(decrypt(after, sam.session)).rejects.toThrow('removed');
   });
 
   it('refuses tampered or costly files', async () => {
-    const file = JSON.parse(await encrypt(contents, await createSession('pw', kdf)));
-    await expect(unlockFile(JSON.stringify({ ...file, data: `AAAA${file.data.slice(4)}` }), 'pw')).rejects.toThrow();
-    const costly = { ...file, kdf: { ...kdf, memoryKiB: 10_000_000 } };
-    await expect(unlockFile(JSON.stringify(costly), 'pw')).rejects.toThrow('unsafe');
-  });
-
-  it('rejects an old session after a password change', async () => {
-    const old = await createSession('old', kdf);
-    const text = await encrypt(contents, await createSession('new', kdf));
-    await expect(decrypt(text, old)).rejects.toThrow('password was changed');
+    const { text } = await file();
+    const data = JSON.parse(text);
+    const tampered = { ...data, shared: { ...data.shared, ct: `AAAA${data.shared.ct.slice(4)}` } };
+    await expect(unlockFile(JSON.stringify(tampered), 'von', 'correct horse')).rejects.toThrow();
+    data.users[0].kdf.memoryKiB = 10_000_000;
+    await expect(unlockFile(JSON.stringify(data), 'von', 'correct horse')).rejects.toThrow('unsafe');
   });
 });

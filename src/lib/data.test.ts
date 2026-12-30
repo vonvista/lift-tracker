@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addExercise, addLogs, newProfile, removeExercise, updateExercise, updateLog, removeLog, addProfile, emptyContents, inProfile, removeProfile, renameProfile, upgrade, type Entry } from './data';
+import { addExercise, addLogs, newJournal, removeExercise, updateExercise, updateLog, removeLog, addAccount, removeAccount, upgradeLegacy, type Entry } from './data';
 import { byMuscle, byPeriod, convert, oneRepMax, records, summarize, toRows } from './stats';
 
 const bench: Entry = { id: 'a', exerciseId: 'bench', weight: 100, unit: 'kg', reps: 5, sets: 3 };
 const at = '2026-03-04T10:00:00.000Z';
-const base = addExercise(newProfile('p', 'P'), { id: 'bench', name: 'Bench press', muscle: 'Chest' });
+const base = addExercise(newJournal(), { id: 'bench', name: 'Bench press', muscle: 'Chest' });
 
 describe('exercises', () => {
   it('keeps names unique and tolerates a retried save', () => {
@@ -58,27 +58,27 @@ describe('stats', () => {
   });
 });
 
-describe('profiles', () => {
-  const two = addProfile(emptyContents('t'), 'g', 'Guest');
+describe('users', () => {
+  const account = (id: string, username: string, superuser = false) => ({ id, username, superuser, publicKey: id });
+  const two = addAccount(addAccount({ githubToken: 't', accounts: [] }, account('1', 'von', true)), account('2', 'sam'));
 
-  it('keeps each profile separate', () => {
-    const changed = inProfile(two, 'g', (p) => addExercise(p, { id: 'squat', name: 'Squat', muscle: 'Quads' }));
-    expect(changed.profiles.map((p) => p.exercises.length)).toEqual([0, 1]);
-    expect(() => inProfile(two, 'gone', (p) => p)).toThrow('deleted');
+  it('keeps usernames unique and tolerates a retried save', () => {
+    expect(addAccount(two, account('2', 'sam')).accounts).toHaveLength(2);
+    expect(() => addAccount(two, account('3', ' SAM '))).toThrow('already');
+    expect(() => addAccount(two, account('3', ' '))).toThrow('needs a username');
   });
 
-  it('keeps names unique and never removes the last one', () => {
-    expect(addProfile(two, 'g', 'Guest').profiles).toHaveLength(2);
-    expect(() => addProfile(two, 'x', ' guest ')).toThrow('already');
-    expect(() => renameProfile(two, 'g', 'von')).toThrow('already');
-    expect(() => removeProfile(removeProfile(two, 'g'), 'default')).toThrow('at least one');
+  it('lets only a superuser remove others', () => {
+    expect(removeAccount(two, '2', '1').accounts).toHaveLength(1);
+    expect(() => removeAccount(two, '1', '2')).toThrow('superuser');
+    expect(() => removeAccount(two, '1', '1')).toThrow('yourself');
   });
 
   it('moves data saved before profiles into the first one, unchanged', () => {
     const { exercises, logs } = addLogs(base, at, [bench]);
     const old = { githubToken: 't', unit: 'kg', exercises, logs } as const;
-    const upgraded = upgrade({ ...old });
+    const upgraded = upgradeLegacy({ ...old });
     expect(upgraded).toEqual({ githubToken: 't', profiles: [{ id: 'default', name: 'Von', unit: 'kg', exercises, logs }] });
-    expect(upgrade(upgraded)).toBe(upgraded);
+    expect(upgradeLegacy(upgraded)).toBe(upgraded);
   });
 });

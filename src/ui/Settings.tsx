@@ -1,22 +1,12 @@
 import { useState } from 'react';
-import { createSession } from '../lib/crypto';
-import type { Contents, Profile } from '../lib/data';
+import type { Account, Contents } from '../lib/data';
 import { dayKey } from '../lib/dates';
+import { newPassword } from '../lib/store';
 import { Field, useAction } from './common';
-import { Profiles } from './Profiles';
 import type { Save } from './Shell';
+import { Users } from './Users';
 
-export function Settings({
-  contents,
-  profile,
-  save,
-  onSelect,
-}: {
-  contents: Contents;
-  profile: Profile;
-  save: Save;
-  onSelect: (id: string) => void;
-}) {
+export function Settings({ contents, me, save }: { contents: Contents; me: Account; save: Save }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [token, setToken] = useState('');
@@ -25,8 +15,8 @@ export function Settings({
 
   const changePassword = async () => {
     if (password !== confirm) throw new Error('The passwords do not match.');
-    const session = await createSession(password);
-    await save((c) => c, 'Password changed', { session });
+    const { change, added, next } = await newPassword(contents, me.id, password);
+    await save(change, 'Password changed', { added, session: next });
     setPassword('');
     setConfirm('');
   };
@@ -38,7 +28,7 @@ export function Settings({
   };
 
   const download = () => {
-    const { githubToken: _, ...data } = contents;
+    const data = contents.journal;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     link.download = `lifts-${dayKey(new Date())}.json`;
@@ -48,8 +38,7 @@ export function Settings({
 
   return (
     <>
-      <p className="hint">Showing {profile.name}. Switch profiles at the top.</p>
-      <Profiles contents={contents} save={save} onSelect={onSelect} />
+      <Users contents={contents} me={me} save={save} />
 
       <section className="card">
         <h2>Change password</h2>
@@ -64,20 +53,22 @@ export function Settings({
         </form>
       </section>
 
-      <section className="card">
-        <h2>Replace GitHub token</h2>
-        <form onSubmit={tokens.submit(replaceToken)}>
-          <Field label="New token" type="password" autoComplete="off" required value={token} onValue={setToken} />
-          {tokens.error && <p className="error">{tokens.error}</p>}
-          <button className="primary" disabled={tokens.busy}>
-            {tokens.busy ? 'Saving…' : 'Replace token'}
-          </button>
-        </form>
-      </section>
+      {me.superuser && (
+        <section className="card">
+          <h2>Replace GitHub token</h2>
+          <form onSubmit={tokens.submit(replaceToken)}>
+            <Field label="New token" type="password" autoComplete="off" required value={token} onValue={setToken} />
+            {tokens.error && <p className="error">{tokens.error}</p>}
+            <button className="primary" disabled={tokens.busy}>
+              {tokens.busy ? 'Saving…' : 'Replace token'}
+            </button>
+          </form>
+        </section>
+      )}
 
       <section className="card">
         <h2>Export</h2>
-        <p className="hint">Download every profile as unencrypted JSON. The token is left out.</p>
+        <p className="hint">Download your exercises and logs as unencrypted JSON.</p>
         <button onClick={download}>Download data</button>
       </section>
     </>
