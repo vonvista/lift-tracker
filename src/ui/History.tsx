@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { removeLog, updateLog, type Journal } from '../lib/data';
 import { atDay, dayKey, formatDay } from '../lib/dates';
+import { summarizeDay } from '../lib/share';
 import { groupBy, type Row } from '../lib/stats';
 import { Field, formatNumber, Icon, useAction } from './common';
 import { describeSets, editDraft, toEntry } from './entry';
 import { EntryFields } from './EntryFields';
 import { MUSCLE_CHOICES, MuscleIcon } from './MuscleIcon';
 import { Select } from './Select';
+import { Share } from './Share';
 import type { SaveJournal } from './Shell';
 
 const PAGE = 15;
@@ -48,6 +50,13 @@ export function History({ journal, rows, save }: { journal: Journal; rows: Row[]
   const [shown, setShown] = useState(PAGE);
   const { busy, error, run } = useAction();
 
+  const [sharing, setSharing] = useState('');
+  // The whole day, whatever the search shows.
+  const summary = useMemo(
+    () => (sharing ? summarizeDay(rows, sharing, journal.unit, (v) => formatNumber(v, 1)) : null),
+    [rows, sharing, journal.unit],
+  );
+
   const needle = query.trim().toLowerCase();
   const matching = rows.filter((r) => r.name.toLowerCase().includes(needle) && (!muscle || r.muscles.some((m) => m === muscle)));
   const days = [...groupBy(matching, (r) => r.day)].sort(([a], [b]) => b.localeCompare(a));
@@ -73,6 +82,9 @@ export function History({ journal, rows, save }: { journal: Journal; rows: Row[]
             <span className="hint">
               {formatNumber(group.reduce((sum, r) => sum + r.volume, 0))} {journal.unit} volume
             </span>
+            <button type="button" className="link" onClick={() => setSharing(day)}>
+              Share
+            </button>
           </div>
           <ul>
               {group.map((r) => (
@@ -116,6 +128,7 @@ export function History({ journal, rows, save }: { journal: Journal; rows: Row[]
           Show older workouts
         </button>
       )}
+      {summary && <Share day={sharing} unit={journal.unit} summary={summary} onClose={() => setSharing('')} />}
     </>
   );
 }
