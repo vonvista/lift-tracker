@@ -1,3 +1,4 @@
+import '@fontsource/share-tech-mono/latin-400.css';
 import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

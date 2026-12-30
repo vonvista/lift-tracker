@@ -112,7 +112,7 @@ function Chart({ title, controls, type, data, suffix }: { title: string; control
           ) : (
             <BarChart data={data} margin={{ top: 8, right: 8 }}>
               {axes}
-              <Bar key={signature} animationDuration={450} dataKey="value" fill="var(--series)" maxBarSize={24} radius={[4, 4, 0, 0]} />
+              <Bar key={signature} animationDuration={450} dataKey="value" fill="var(--series)" maxBarSize={24}  />
             </BarChart>
           )}
         </ResponsiveContainer>

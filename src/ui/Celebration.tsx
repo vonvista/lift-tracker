@@ -11,7 +11,7 @@ export interface Win {
   figures: string;
 }
 
-const COLOURS = ['#f7b500', '#2f6feb', '#e5484d', '#30a46c', '#8e4ec6'];
+const COLOURS = ['#f2f0e4', '#516285', '#aeada4', '#8298c6'];
 const PIECES = 90;
 
 /** Where each piece of confetti flies. Spread by index, which looks random enough. */

@@ -123,7 +123,7 @@ export function Shell({
 
       {warning && <p className="banner">{warning}</p>}
 
-      <motion.main key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+      <motion.main key={tab} className={`tab-${tab}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
         {tab === 'log' && <LogForm userId={me.id} journal={journal} save={saveJournal} onRest={timer.start} onRecords={celebration.celebrate} onAddExercise={() => setTab('exercises')} />}
         {tab === 'routines' && <Routines journal={journal} save={saveJournal} />}
         {tab === 'exercises' && <Exercises journal={journal} save={saveJournal} />}
