@@ -22,7 +22,7 @@ function UserRow({ account, me, save }: { account: Account; me: Account; save: S
           <strong>{account.username}</strong>
           <div className="figures">{[account.id === me.id && 'You', account.superuser && 'Superuser'].filter(Boolean).join(', ')}</div>
         </div>
-        {me.superuser && account.id !== me.id && (
+        {account.id !== me.id && (
           <button
             className={deleting ? 'danger' : 'icon-button'}
             aria-label={`Remove ${account.username}`}
@@ -48,7 +48,7 @@ export function Users({ contents, me, save }: { contents: Contents; me: Account;
 
   const add = async () => {
     if (password !== confirm) throw new Error('The passwords do not match.');
-    const { change, added } = await newUser(id, { username, password });
+    const { change, added } = await newUser(me.id, id, { username, password });
     await save(change, `Added ${username.trim()}`, { added });
     setId(crypto.randomUUID());
     setUsername('');

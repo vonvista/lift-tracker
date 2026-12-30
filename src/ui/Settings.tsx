@@ -38,7 +38,7 @@ export function Settings({ contents, me, save }: { contents: Contents; me: Accou
 
   return (
     <>
-      <Users contents={contents} me={me} save={save} />
+      {me.superuser && <Users contents={contents} me={me} save={save} />}
 
       <section className="card">
         <h2>Change password</h2>

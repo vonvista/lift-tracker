@@ -6,9 +6,9 @@ only, so it does not redeploy the site or get in the way of code pushes.
 
 ## Users
 
-Each user logs in with a username and password and sees only their own exercises and logs. Any user can
-add users in Settings. The first one, `von`, is the superuser, who can also remove users and replace the
-GitHub token. There is no password reset: a user who forgets theirs has to be removed and added again,
+Each user logs in with a username and password and sees only their own exercises and logs. The first
+one, `von`, is the superuser: only they can add or remove users (in Settings) and replace the GitHub
+token. There is no password reset: a user who forgets theirs has to be removed and added again,
 which deletes their logs.
 
 A file from before logins existed is converted on first opening: enter the old password, then choose a

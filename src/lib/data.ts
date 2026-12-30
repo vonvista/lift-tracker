@@ -169,8 +169,18 @@ export function addAccount<T extends Shared>(shared: T, account: Account): T {
   return { ...shared, accounts: [...shared.accounts, { ...account, username }] };
 }
 
+function checkSuperuser(shared: Shared, actingId: string) {
+  if (!shared.accounts.some((a) => a.id === actingId && a.superuser)) throw new Error('Only a superuser can manage users.');
+}
+
+/** `addAccount` on behalf of a logged-in user. */
+export function addUser<T extends Shared>(shared: T, account: Account, actingId: string): T {
+  checkSuperuser(shared, actingId);
+  return addAccount(shared, account);
+}
+
 export function removeAccount<T extends Shared>(shared: T, id: string, actingId: string): T {
-  if (!shared.accounts.some((a) => a.id === actingId && a.superuser)) throw new Error('Only a superuser can remove users.');
+  checkSuperuser(shared, actingId);
   if (id === actingId) throw new Error('You cannot remove yourself.');
   return { ...shared, accounts: shared.accounts.filter((a) => a.id !== id) };
 }

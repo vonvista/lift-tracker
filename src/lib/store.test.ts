@@ -42,23 +42,26 @@ describe('store', () => {
     expect((await unlock(backend, von)).contents.journal.logs).toHaveLength(1);
   });
 
-  it('lets any user add users, and keeps their logs apart', async () => {
+  it('lets only the superuser add users, and keeps their logs apart', async () => {
     const backend = fake();
     const owner = await setup(backend, von, 'token', kdf);
-    const { change, added } = await newUser('2', sam, kdf);
+    const { change, added } = await newUser(owner.session.userId, '2', sam, kdf);
     await save(backend, owner.session, 'token', change, { added });
 
     const second = await unlock(backend, sam);
     await save(backend, second.session, 'token', logSquat);
-    const third = await newUser('3', { username: 'kim', password: 'third' }, kdf);
-    await save(backend, second.session, 'token', third.change, { added: third.added });
+    const kim = { username: 'kim', password: 'third' };
+    const refused = await newUser('2', '3', kim, kdf);
+    await expect(save(backend, second.session, 'token', refused.change, { added: refused.added })).rejects.toThrow('superuser');
+    const third = await newUser(owner.session.userId, '3', kim, kdf);
+    await save(backend, owner.session, 'token', third.change, { added: third.added });
 
     const mine = (await unlock(backend, von)).contents;
     expect(mine.journal.logs).toHaveLength(0);
     expect(mine.accounts.map((a) => a.username)).toEqual(['von', 'sam', 'kim']);
     expect((await unlock(backend, sam)).contents.journal.logs).toHaveLength(1);
 
-    const taken = await newUser('4', { username: 'SAM', password: 'x' }, kdf);
+    const taken = await newUser(owner.session.userId, '4', { username: 'SAM', password: 'x' }, kdf);
     await expect(save(backend, owner.session, 'token', taken.change, { added: taken.added })).rejects.toThrow('already');
     await expect(save(backend, second.session, 'token', (c) => removeAccount(c, '3', '2'))).rejects.toThrow('superuser');
     await save(backend, owner.session, 'token', (c) => removeAccount(c, '2', owner.session.userId));

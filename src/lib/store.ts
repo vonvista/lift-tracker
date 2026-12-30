@@ -9,7 +9,7 @@ import {
   type Session,
   type UserRecord,
 } from './crypto';
-import { addAccount, FIRST_ID, newJournal, type Account, type Contents, type LegacyContents } from './data';
+import { addAccount, addUser, FIRST_ID, newJournal, type Account, type Contents, type LegacyContents } from './data';
 import { GitHubError, type Backend } from './github';
 
 export type Change = (contents: Contents) => Contents;
@@ -138,9 +138,9 @@ export async function save(
 }
 
 /** A change that adds a user, with the record to save alongside it. */
-export async function newUser(id: string, { username, password }: Login, kdf?: KdfParams) {
+export async function newUser(actingId: string, id: string, { username, password }: Login, kdf?: KdfParams) {
   const { record } = await createUser(id, username, password, newJournal(), kdf);
-  const change: Change = (contents) => addAccount(contents, account(record, false));
+  const change: Change = (contents) => addUser(contents, account(record, false), actingId);
   return { change, added: [record] };
 }
 
