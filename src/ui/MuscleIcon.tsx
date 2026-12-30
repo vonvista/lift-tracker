@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { MUSCLE_OPTIONS, type Muscle } from '../lib/data';
 
 /** Parts of the figure, as strokes (limbs) or filled shapes. */
@@ -28,16 +29,22 @@ const STROKES: Partial<Record<Muscle, string>> = {
 
 const SEEN_FROM_BEHIND: readonly Muscle[] = ['Back', 'Triceps', 'Glutes', 'Hamstrings', 'Calves'];
 
-export function MuscleIcon({ muscle }: { muscle: Muscle }) {
-  const all = muscle === 'Full body';
+/** A figure with `muscle` highlighted, along with any in `also`. */
+export function MuscleIcon({ muscle, also = [] }: { muscle: Muscle; also?: readonly Muscle[] }) {
+  const worked = [...new Set([muscle, ...also])];
+  const all = worked.includes('Full body');
   return (
     <svg className={all ? 'muscle-icon full' : 'muscle-icon'} viewBox="0 0 24 32" aria-hidden="true">
       <g className="body">
         <path d={HEAD + TORSO + HIPS} />
         <path className="limb" d={UPPER_ARMS + FOREARMS + THIGHS + SHINS} />
       </g>
-      {SHAPES[muscle] && <path className="target" d={SHAPES[muscle]} />}
-      {STROKES[muscle] && <path className="target limb" d={STROKES[muscle]} />}
+      {worked.map((m) => (
+        <Fragment key={m}>
+          {SHAPES[m] && <path className="target" d={SHAPES[m]} />}
+          {STROKES[m] && <path className="target limb" d={STROKES[m]} />}
+        </Fragment>
+      ))}
       {SEEN_FROM_BEHIND.includes(muscle) && <path className="spine" d="M12 8.5v12" />}
     </svg>
   );

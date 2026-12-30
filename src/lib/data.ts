@@ -16,12 +16,18 @@ export const MUSCLES = [
 export type Muscle = (typeof MUSCLES)[number];
 export type Unit = 'kg' | 'lb';
 
+/** Every muscle group an exercise works, the main one first. */
+export const musclesOf = ({ muscle, secondary = [] }: Pick<Exercise, 'muscle' | 'secondary'>): Muscle[] => [muscle, ...secondary];
+
 export const MUSCLE_OPTIONS = MUSCLES.map((m) => ({ value: m, label: m }));
 
 export interface Exercise {
   id: string;
   name: string;
+  /** The main muscle group. */
   muscle: Muscle;
+  /** The other muscle groups a compound exercise works. Absent for an isolation exercise. */
+  secondary?: Muscle[];
 }
 
 export interface Log {
@@ -85,17 +91,23 @@ function checkName(journal: Journal, exercise: Exercise) {
   }
 }
 
+/** Trims the name, and keeps only other muscle groups in `secondary`. */
+function tidy({ secondary, ...exercise }: Exercise): Exercise {
+  const others = [...new Set(secondary)].filter((m) => m !== exercise.muscle);
+  return { ...exercise, name: exercise.name.trim(), ...(others.length && { secondary: others }) };
+}
+
 /** An exercise already saved (same id) is skipped, so trying a save again is harmless. */
 export function addExercise(journal: Journal, exercise: Exercise): Journal {
   if (journal.exercises.some((e) => e.id === exercise.id)) return journal;
   checkName(journal, exercise);
-  return { ...journal, exercises: [...journal.exercises, { ...exercise, name: exercise.name.trim() }] };
+  return { ...journal, exercises: [...journal.exercises, tidy(exercise)] };
 }
 
 export function updateExercise(journal: Journal, exercise: Exercise): Journal {
   if (!journal.exercises.some((e) => e.id === exercise.id)) throw new Error('That exercise was deleted somewhere else.');
   checkName(journal, exercise);
-  const next = { ...exercise, name: exercise.name.trim() };
+  const next = tidy(exercise);
   return { ...journal, exercises: journal.exercises.map((e) => (e.id === next.id ? next : e)) };
 }
 

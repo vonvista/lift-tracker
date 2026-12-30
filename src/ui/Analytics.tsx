@@ -183,9 +183,9 @@ export default function Analytics({ rows, unit }: { rows: Row[]; unit: Unit }) {
   const fromKey = dayKey(from);
   const inRange = rows.filter((r) => r.day >= fromKey);
 
-  const exercises = new Map(rows.filter((r) => !muscle || r.muscle === muscle).map((r) => [r.log.exerciseId, r.name]));
+  const exercises = new Map(rows.filter((r) => !muscle || r.muscles.some((m) => m === muscle)).map((r) => [r.log.exerciseId, r.name]));
   const chosen = exercises.has(exercise) ? exercise : '';
-  const matches = (r: Row) => (!muscle || r.muscle === muscle) && (!chosen || r.log.exerciseId === chosen);
+  const matches = (r: Row) => (!muscle || r.muscles.some((m) => m === muscle)) && (!chosen || r.log.exerciseId === chosen);
   const filtered = inRange.filter(matches);
 
   const totals = summarize(filtered);

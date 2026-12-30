@@ -14,6 +14,17 @@ describe('exercises', () => {
     expect(updateExercise(base, { ...again, name: 'Incline press' }).exercises[0]?.name).toBe('Incline press');
   });
 
+  it('keeps other muscle groups only for compound exercises', () => {
+    const squat = { id: 'squat', name: 'Squat', muscle: 'Quads' } as const;
+    const added = addExercise(base, { ...squat, secondary: ['Glutes', 'Quads', 'Glutes'] });
+    expect(added.exercises[1]?.secondary).toEqual(['Glutes']);
+    expect(updateExercise(added, squat).exercises[1]).not.toHaveProperty('secondary');
+
+    const rows = toRows(addLogs(added, at, [{ ...bench, id: 's', exerciseId: 'squat' }]), 'kg');
+    expect(byMuscle(rows).map((m) => [m.muscle, m.sets])).toEqual([['Quads', 3], ['Glutes', 3]]);
+    expect(summarize(rows).sets).toBe(3);
+  });
+
   it('removes an exercise together with its logs', () => {
     const removed = removeExercise(addLogs(base, at, [bench]), 'bench');
     expect(removed).toMatchObject({ exercises: [], logs: [] });

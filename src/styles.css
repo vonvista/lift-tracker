@@ -124,6 +124,10 @@ nav button[aria-current] { color: var(--text); font-weight: 600; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; }
 .numbers { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 0.5rem; }
 .chip { align-self: flex-start; min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.8rem; border-radius: 2rem; color: var(--muted); }
+.chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.chips .hint { width: 100%; }
+.log .tag + .tag { margin-left: 0.25rem; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .filters > input, .filters > .select { flex: 1; min-width: 10rem; width: auto; }

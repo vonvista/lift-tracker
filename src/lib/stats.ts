@@ -1,5 +1,5 @@
 import { addDays, dayKey, fromDayKey, startOfWeek } from './dates';
-import type { Journal, Log, Muscle, Unit } from './data';
+import { musclesOf, type Journal, type Log, type Muscle, type Unit } from './data';
 
 const KG_PER_LB = 0.45359237;
 
@@ -16,6 +16,8 @@ export interface Row {
   log: Log;
   name: string;
   muscle: Muscle;
+  /** `muscle` and any others the exercise works. */
+  muscles: Muscle[];
   day: string;
   weight: number;
   volume: number;
@@ -34,6 +36,7 @@ export function toRows(journal: Journal, unit: Unit): Row[] {
           log,
           name: exercise.name,
           muscle: exercise.muscle,
+          muscles: musclesOf(exercise),
           day: dayKey(new Date(log.performedAt)),
           weight,
           volume: weight * log.reps * log.sets,
@@ -92,9 +95,11 @@ export function byPeriod(rows: Row[], period: Period, from: Date, to: Date) {
   return out;
 }
 
+/** A compound exercise counts in full for each muscle group it works. */
 export function byMuscle(rows: Row[]) {
-  return [...groupBy(rows, (r) => r.muscle)]
-    .map(([muscle, group]) => ({ muscle: muscle as Muscle, ...summarize(group) }))
+  const worked = rows.flatMap((row) => row.muscles.map((muscle) => ({ muscle, row })));
+  return [...groupBy(worked, (w) => w.muscle)]
+    .map(([muscle, group]) => ({ muscle: muscle as Muscle, ...summarize(group.map((w) => w.row)) }))
     .sort((a, b) => b.sets - a.sets || b.volume - a.volume);
 }
 
@@ -106,7 +111,7 @@ export function records(rows: Row[]) {
       if (!first) return [];
       const heaviest = group.reduce((best, r) => (r.weight > best.weight ? r : best), first);
       const strongest = group.reduce((best, r) => (r.e1rm > best.e1rm ? r : best), first);
-      return [{ exerciseId, name: first.name, muscle: first.muscle, heaviest, strongest }];
+      return [{ exerciseId, name: first.name, muscle: first.muscle, muscles: first.muscles, heaviest, strongest }];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }

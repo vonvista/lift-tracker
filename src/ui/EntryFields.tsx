@@ -32,7 +32,7 @@ export function EntryFields({
           options: journal.exercises
             .filter((e) => e.muscle === muscle)
             .sort((a, b) => a.name.localeCompare(b.name))
-            .map((e) => ({ value: e.id, label: e.name, icon: <MuscleIcon muscle={muscle} /> })),
+            .map((e) => ({ value: e.id, label: e.name, icon: <MuscleIcon muscle={muscle} also={e.secondary} /> })),
         })).filter((group) => group.options.length > 0)}
       />
 

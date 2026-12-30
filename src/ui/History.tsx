@@ -56,7 +56,7 @@ export function History({ journal, rows, save }: { journal: Journal; rows: Row[]
   const { busy, error, run } = useAction();
 
   const needle = query.trim().toLowerCase();
-  const matching = rows.filter((r) => r.name.toLowerCase().includes(needle) && (!muscle || r.muscle === muscle));
+  const matching = rows.filter((r) => r.name.toLowerCase().includes(needle) && (!muscle || r.muscles.some((m) => m === muscle)));
   const days = [...groupBy(matching, (r) => r.day)].sort(([a], [b]) => b.localeCompare(a));
 
   const remove = (id: string) => {
@@ -88,10 +88,12 @@ export function History({ journal, rows, save }: { journal: Journal; rows: Row[]
                     <Editor row={r} journal={journal} save={save} onClose={() => setEditing('')} />
                   ) : (
                     <div className="log">
-                      <MuscleIcon muscle={r.muscle} />
+                      <MuscleIcon muscle={r.muscle} also={r.muscles} />
                       <div>
                         <strong>{r.name}</strong>
-                        <span className="tag">{r.muscle}</span>
+                        {r.muscles.map((m) => (
+                          <span key={m} className="tag">{m}</span>
+                        ))}
                         <div className="figures">
                           {formatNumber(r.weight, 1)} {journal.unit} × {r.log.reps} reps × {r.log.sets} sets
                         </div>
