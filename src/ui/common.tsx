@@ -114,7 +114,6 @@ const ICONS = {
   close: 'M6 6l12 12M18 6L6 18',
   chevron: 'M6 9l6 6 6-6',
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4',
-  logo: 'M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11',
 } as const;
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -125,8 +124,11 @@ export function Icon({ name }: { name: keyof typeof ICONS }) {
   );
 }
 
+/** A dumbbell drawn in blocks, as on the tab icon. */
 export const Logo = () => (
   <span className="logo">
-    <Icon name="logo" />
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M4 11h3v10h-3zM8 7h4v18h-4zM12 14h8v4h-8zM20 7h4v18h-4zM25 11h3v10h-3z" />
+    </svg>
   </span>
 );

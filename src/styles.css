@@ -89,7 +89,7 @@ form, fieldset { display: flex; flex-direction: column; gap: 0.875rem; margin: 0
 .auth { min-height: 100vh; display: grid; place-content: center; padding: 1.25rem; grid-template-columns: minmax(0, 23rem); }
 .auth .card { padding: 2rem 1.5rem; gap: 1.125rem; }
 .auth .logo { align-self: center; width: 3.5rem; height: 3.5rem; border-radius: var(--radius); }
-.auth .logo .icon { width: 2rem; height: 2rem; }
+.auth .logo svg { width: 100%; height: 100%; }
 .auth h1 { text-align: center; font-size: 1.5rem; }
 .spinner { width: 2rem; height: 2rem; margin: 3rem auto; border-radius: 50%; border: 3px solid var(--fill); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -165,7 +165,7 @@ li + li { border-top: 1px solid var(--border); }
 li { padding: 0.625rem 0; }
 li:last-child { padding-bottom: 0; }
 .log { display: flex; align-items: center; gap: 0.75rem; }
-.log > .muscle-icon { width: 2.5rem; height: 2.75rem; padding: 0.25rem; border-radius: var(--radius); background: var(--fill); }
+.log > .muscle-icon { width: 2.75rem; height: 3.5rem; padding: 0.25rem; border-radius: var(--radius); background: var(--fill); }
 .log > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .log strong { font-weight: 600; }
 .figures { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.8125rem; }
@@ -227,18 +227,12 @@ td .hint { display: block; }
 @media (prefers-reduced-motion: reduce) { .menu, .select-trigger .icon { transition: none; } }
 
 /* ---------- Muscle figure ---------- */
-.muscle-icon { width: 1.25rem; height: 1.65rem; flex: none; }
-.muscle-icon .body { opacity: 0.25; fill: currentColor; stroke: currentColor; stroke-width: 0; }
-.muscle-icon .limb { fill: none; stroke-width: 2.6; stroke-linecap: round; }
-.muscle-icon .target { fill: var(--series); }
-.muscle-icon .target.limb { fill: none; stroke: var(--series); stroke-width: 3; }
-.muscle-icon.full .body { opacity: 1; fill: var(--series); stroke: var(--series); }
-.muscle-icon .spine { stroke: var(--surface); stroke-width: 0.9; fill: none; }
+.muscle-icon { width: 1.25rem; height: 1.67rem; flex: none; fill: currentColor; }
+.muscle-icon rect { opacity: 0.18; }
+.muscle-icon .target { opacity: 1; fill: var(--series); }
+.muscle-icon .also { opacity: 1; fill: var(--greige); }
 /* On the highlighted option the figure must stand out against the accent colour. */
-.menu button[aria-selected='true'] .target { fill: #fff; }
-.menu button[aria-selected='true'] .target.limb { fill: none; stroke: #fff; }
-.menu button[aria-selected='true'] .full .body { fill: #fff; stroke: #fff; }
-.menu button[aria-selected='true'] .spine { stroke: var(--accent); }
+.menu button[aria-selected='true'] .target { fill: var(--text); }
 
 /* ---------- Rest choice ---------- */
 .entry-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -347,3 +341,4 @@ nav button[aria-current], nav button[aria-current]:hover:not(:disabled) { color:
 .share > canvas.movable { cursor: grab; touch-action: none; }
 .share .row > input[type='range'] { flex: 1; padding: 0; background: none; accent-color: var(--series); }
 .share .row > input[type='range'] + button { flex: none; }
+.logo > svg { width: 100%; height: 100%; fill: currentColor; }
