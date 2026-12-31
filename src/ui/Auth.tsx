@@ -4,10 +4,13 @@ import { REPO } from '../config';
 import type { Backend } from '../lib/github';
 import { setup, unlock, type Unlocked } from '../lib/store';
 import { Field, Logo, useAction } from './common';
+import { Dancer } from './Dancer';
 
-function AuthCard({ title, children }: { title: string; children: ReactNode }) {
+/** `beside` stands next to the card, or above it on a narrow screen. */
+function AuthCard({ title, beside, children }: { title: string; beside?: ReactNode; children: ReactNode }) {
   return (
-    <main className="auth">
+    <main className={beside ? 'auth with-art' : 'auth'}>
+      {beside}
       <motion.div className="card" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
         <Logo />
         <h1>{title}</h1>
@@ -28,7 +31,7 @@ export function Unlock({ backend, notice, onDone }: Props & { notice?: string })
   const { busy, error, submit } = useAction();
 
   return (
-    <AuthCard title="Lift Tracker">
+    <AuthCard title="Lift Tracker" beside={<Dancer />}>
       {notice && <p className="hint">{notice}</p>}
       <form onSubmit={submit(async () => onDone(await unlock(backend, { username, password })))}>
         <Field label="Username" autoComplete="username" autoCapitalize="none" autoFocus required value={username} onValue={setUsername} />

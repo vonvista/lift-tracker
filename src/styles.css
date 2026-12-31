@@ -342,3 +342,16 @@ nav button[aria-current], nav button[aria-current]:hover:not(:disabled) { color:
 .share .row > input[type='range'] { flex: 1; padding: 0; background: none; accent-color: var(--series); }
 .share .row > input[type='range'] + button { flex: none; }
 .logo > svg { width: 100%; height: 100%; fill: currentColor; }
+
+/* ---------- Dancer: a figure posed frame by frame, in the dumbbell and tile colours ---------- */
+.dancer { justify-self: center; width: 11rem; height: 14.75rem; fill: var(--text); stroke: var(--text); }
+.dancer line.slate { stroke: var(--series); }
+.dancer line.greige { stroke: var(--greige); }
+.dancer rect { stroke: none; }
+.dancer rect.slate { fill: var(--series); }
+/* Above the card on a narrow screen, beside it on a wide one. */
+.auth.with-art { gap: 0.75rem; }
+@media (min-width: 46rem) {
+  .auth.with-art { grid-template-columns: 18rem minmax(0, 23rem); align-items: center; gap: 2rem; }
+  .auth.with-art .dancer { width: 18rem; height: 24.2rem; }
+}
